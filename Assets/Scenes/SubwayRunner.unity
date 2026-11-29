@@ -133,6 +133,7 @@ GameObject:
   - component: {fileID: 233341867}
   - component: {fileID: 233341872}
   - component: {fileID: 233341871}
+  - component: {fileID: 233341873}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -268,6 +269,64 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 553e849a2f3931548bae80a8d150fd3c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RunnerInput
+--- !u!114 &233341873
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 233341866}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4cc6b2556bc00a4da68caf5e7b4a3b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RunnerScore
+  runner: {fileID: 233341871}
+--- !u!1 &261619960
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 261619962}
+  - component: {fileID: 261619961}
+  m_Layer: 0
+  m_Name: Score HUD
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &261619961
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 261619960}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8629fb1165924994083e84785ceb6040, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RunnerHud
+  score: {fileID: 233341873}
+--- !u!4 &261619962
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 261619960}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &281104947
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -924,3 +983,4 @@ SceneRoots:
   - {fileID: 233341870}
   - {fileID: 1817093668}
   - {fileID: 1128085948}
+  - {fileID: 261619962}
