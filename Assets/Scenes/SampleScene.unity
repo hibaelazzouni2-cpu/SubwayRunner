@@ -431,6 +431,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -5764181432341412550, guid: 3fc1c63d7ca69bc49a74e2b13da40220, type: 3}
+      propertyPath: m_Name
+      value: TRAIN1
+      objectReference: {fileID: 0}
+    - target: {fileID: -5467473239908984438, guid: 3fc1c63d7ca69bc49a74e2b13da40220, type: 3}
+      propertyPath: m_Name
+      value: zone de start
+      objectReference: {fileID: 0}
+    - target: {fileID: -1693192346749372173, guid: 3fc1c63d7ca69bc49a74e2b13da40220, type: 3}
+      propertyPath: m_Name
+      value: Trees
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 3fc1c63d7ca69bc49a74e2b13da40220, type: 3}
       propertyPath: m_Name
       value: SubWaySurf
