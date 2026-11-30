@@ -224,6 +224,38 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 233341866}
   m_Mesh: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &233341875
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 233341876}
+  m_Layer: 0
+  m_Name: PlayerSpawnPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &233341876
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 233341875}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 9.632, z: -93.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 233341870}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &233341870
 Transform:
   m_ObjectHideFlags: 0
@@ -233,12 +265,12 @@ Transform:
   m_GameObject: {fileID: 233341866}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 9.632, z: -93.5}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1558450888}
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 233341876}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &233341871
 MonoBehaviour:
@@ -329,6 +361,7 @@ MonoBehaviour:
   magnetIcon: {fileID: 2800000, guid: be76fd52a52e450b8001e80294332fd9, type: 3}
   jumpBootsIcon: {fileID: 2800000, guid: f54bd63568b148009fa5dd77b38cefc9, type: 3}
   scoreMultiplierIcon: {fileID: 2800000, guid: 2bda2e421533555eb77380a3589e6761, type: 3}
+  resultsIcons: {fileID: 2800000, guid: 9a30b6bccb7b5cf3924e2b8edd8b1487, type: 3}
 --- !u!4 &261619962
 Transform:
   m_ObjectHideFlags: 0
@@ -1001,7 +1034,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RunnerGameOver
   runner: {fileID: 233341871}
   hud: {fileID: 261619961}
-  revealDelay: 0.95
 --- !u!4 &1817093668
 Transform:
   m_ObjectHideFlags: 0
@@ -1290,7 +1322,7 @@ SceneRoots:
   - {fileID: 2134895257}
   - {fileID: 427985322}
   - {fileID: 194363431029276273}
-  - {fileID: 233341870}
+  - {fileID: 233341876}
   - {fileID: 1817093668}
   - {fileID: 1128085948}
   - {fileID: 261619962}

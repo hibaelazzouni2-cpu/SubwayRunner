@@ -13,12 +13,18 @@ public sealed class RunnerHud : MonoBehaviour
     [SerializeField] private Texture2D magnetIcon;
     [SerializeField] private Texture2D jumpBootsIcon;
     [SerializeField] private Texture2D scoreMultiplierIcon;
+    [SerializeField] private Texture2D resultsIcons;
 
+    private const float ResultsHeight = 326f;
+    private const float ResultsRevealTime = 0.32f;
     private static readonly Color Ink = new Color32(15, 33, 50, 250);
     private static readonly Color Tile = new Color32(29, 54, 73, 255);
     private static readonly Color Muted = new Color32(171, 205, 217, 255);
     private static readonly Color Mint = new Color32(104, 236, 205, 255);
     private static readonly Color Gold = new Color32(255, 196, 81, 255);
+    private static readonly Color ResultsBlue = new Color32(12, 30, 54, 255);
+    private static readonly Color ResultsTile = new Color32(23, 49, 78, 255);
+    private static readonly Color DarkGold = new Color32(95, 66, 31, 255);
     private static readonly string[] StatNames = { "SCORE", "COINS", "DISTANCE", "BEST" };
     private static readonly Color[] StatColors = { Color.white, Gold, Color.white, Mint };
 
@@ -41,6 +47,10 @@ public sealed class RunnerHud : MonoBehaviour
     private RectTransform hud;
     private RectTransform dimmer;
     private RectTransform results;
+    private RectTransform recordBadge;
+    private CanvasGroup dimmerFade;
+    private CanvasGroup resultsFade;
+    private float revealStarted;
     private Button restart;
     private readonly BonusView[] bonuses = new BonusView[3];
     private Rect lastSafeArea;
@@ -87,7 +97,7 @@ public sealed class RunnerHud : MonoBehaviour
 
     internal void ShowResults(Action onRestart)
     {
-        if (results == null)
+        if (results == null || results.gameObject.activeSelf)
         {
             return;
         }
@@ -98,15 +108,31 @@ public sealed class RunnerHud : MonoBehaviour
             SetStat(resultValues[i], i, Stat(i));
         }
 
+        recordBadge.gameObject.SetActive(score.HasNewHighScore);
+        hud.gameObject.SetActive(false);
+        foreach (BonusView bonus in bonuses)
+        {
+            bonus.card.gameObject.SetActive(false);
+        }
+
+        resultsFade.alpha = dimmerFade.alpha = 0f;
+        resultsFade.interactable = false;
+        resultsFade.blocksRaycasts = false;
+        results.localScale = Vector3.one * 0.95f;
+        revealStarted = Time.unscaledTime;
         dimmer.gameObject.SetActive(true);
         results.gameObject.SetActive(true);
-        restart.interactable = true;
-        restart.Select();
     }
 
     private void Update()
     {
         Resize();
+        if (results.gameObject.activeSelf)
+        {
+            AnimateResults();
+            return;
+        }
+
         for (int i = 0; i < liveValues.Length; i++)
         {
             int amount = Stat(i);
@@ -162,6 +188,7 @@ public sealed class RunnerHud : MonoBehaviour
     private void Build(RectTransform root)
     {
         dimmer = Box(root, "Results dimmer", new Color(0.02f, 0.04f, 0.07f, 0.32f), false);
+        dimmerFade = dimmer.gameObject.AddComponent<CanvasGroup>();
         Fit(dimmer, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         dimmer.gameObject.SetActive(false);
         safeRoot = Child(root, "Safe area");
@@ -175,30 +202,102 @@ public sealed class RunnerHud : MonoBehaviour
         bonuses[1] = AddBonus("JUMP BOOTS", jumpBootsIcon, Gold);
         bonuses[2] = AddBonus("SCORE ×2", scoreMultiplierIcon, Gold);
 
-        results = Box(safeRoot, "Run results", Ink);
-        TopCenter(Box(results, "Accent", Mint), 36, 4, 9);
-        TopCenter(Text(results, "Game over", 31, Color.white), 240, 42, 13);
+        BuildResults();
+    }
 
-        RectTransform stats = Child(results, "Results stats");
-        Fit(stats, Vector2.zero, Vector2.one, new Vector2(7, 63), new Vector2(-7, -56));
-        for (int i = 0; i < resultValues.Length; i++)
+    private void BuildResults()
+    {
+        results = Box(safeRoot, "Run results", ResultsBlue);
+        resultsFade = results.gameObject.AddComponent<CanvasGroup>();
+        TopCenter(Box(results, "Gold rule", Gold), 92, 4, 12);
+        TopCenter(Text(results, "GAME OVER", 36, Color.white), 252, 42, 20);
+
+        RectTransform hero = Box(results, "Final score", ResultsTile);
+        Fit(hero, Vector2.up, Vector2.one, new Vector2(16, -174), new Vector2(-16, -68));
+        TopCenter(Text(hero, "FINAL SCORE", 13, Muted), 172, 19, 6);
+        RectTransform finalScore = Text(hero, "0", 47, Gold);
+        Fit(finalScore, Vector2.up, Vector2.one, new Vector2(8, -81), new Vector2(-8, -24));
+        resultValues[0] = finalScore.GetComponent<TMP_Text>();
+
+        recordBadge = Box(hero, "New high score badge", DarkGold);
+        TopCenter(recordBadge, 176, 21, 81);
+        AddResultIcon(recordBadge, 2, Gold, new Vector2(7, 3), 15);
+        Fit(Text(recordBadge, "NEW HIGH SCORE", 12, Gold), Vector2.zero, Vector2.one,
+            new Vector2(23, 0), new Vector2(-4, 0));
+        recordBadge.gameObject.SetActive(false);
+
+        RectTransform stats = Child(results, "Run metrics");
+        Fit(stats, Vector2.up, Vector2.one, new Vector2(12, -252), new Vector2(-12, -184));
+        for (int i = 1; i < resultValues.Length; i++)
         {
-            resultValues[i] = AddStat(stats, i, 2, 57 + 59 * (i / 2), 54, 25);
+            RectTransform tile = Box(stats, StatNames[i], ResultsTile);
+            Fit(tile, new Vector2((i - 1) / 3f, 0), new Vector2(i / 3f, 1),
+                new Vector2(4, 0), new Vector2(-4, 0));
+            AddResultIcon(tile, i - 1, Gold, new Vector2(8, 43), 16);
+            string label = i == 3 ? "BEST SCORE" : StatNames[i];
+            Fit(Text(tile, label, 12, Muted), Vector2.zero, Vector2.one,
+                new Vector2(24, 38), new Vector2(-5, -5));
+            RectTransform amount = Text(tile, "0", 25, i == 3 ? Gold : Color.white);
+            Fit(amount, Vector2.zero, Vector2.one, new Vector2(5, 5), new Vector2(-5, -26));
+            resultValues[i] = amount.GetComponent<TMP_Text>();
         }
 
-        RectTransform action = Box(results, "Restart", Mint);
-        Fit(action, Vector2.zero, Vector2.right, new Vector2(12, 10), new Vector2(-12, 56));
+        RectTransform action = Box(results, "Play again", Gold);
+        Fit(action, Vector2.zero, Vector2.right, new Vector2(16, 15), new Vector2(-16, 65));
         Image image = action.GetComponent<Image>();
         image.raycastTarget = true;
         restart = action.gameObject.AddComponent<Button>();
         restart.targetGraphic = image;
+        ColorBlock buttonColors = restart.colors;
+        buttonColors.highlightedColor = new Color32(255, 245, 209, 255);
+        buttonColors.pressedColor = new Color32(205, 169, 117, 255);
+        buttonColors.selectedColor = new Color32(255, 243, 205, 255);
+        restart.colors = buttonColors;
         restart.onClick.AddListener(() =>
         {
             restart.interactable = false;
             restartAction?.Invoke();
         });
-        Fit(Text(action, "Restart", 21, Ink), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        AddResultIcon(action, 3, Ink, new Vector2(16, 14), 22);
+        Fit(Text(action, "PLAY AGAIN", 22, Ink), Vector2.zero, Vector2.one,
+            new Vector2(28, 0), new Vector2(-28, 0));
         results.gameObject.SetActive(false);
+    }
+
+    private void AnimateResults()
+    {
+        if (resultsFade.interactable)
+        {
+            return;
+        }
+
+        float t = Mathf.Clamp01((Time.unscaledTime - revealStarted) / ResultsRevealTime);
+        float remaining = 1f - t;
+        float eased = 1f - remaining * remaining * remaining;
+        resultsFade.alpha = dimmerFade.alpha = eased;
+        results.localScale = Vector3.one * Mathf.Lerp(0.95f, 1f, eased);
+        if (t >= 1f)
+        {
+            resultsFade.blocksRaycasts = true;
+            resultsFade.interactable = true;
+            restart.Select();
+        }
+    }
+
+    private void AddResultIcon(RectTransform parent, int tile, Color color, Vector2 position, int size)
+    {
+        if (resultsIcons == null)
+        {
+            return;
+        }
+
+        RectTransform icon = Child(parent, "Icon");
+        RawImage image = icon.gameObject.AddComponent<RawImage>();
+        image.texture = resultsIcons;
+        image.uvRect = new Rect(tile * 0.25f, 0, 0.25f, 1);
+        image.color = color;
+        image.raycastTarget = false;
+        Fit(icon, Vector2.zero, Vector2.zero, position, position + Vector2.one * size);
     }
 
     private TMP_Text AddStat(RectTransform parent, int index, int columns, float top, float height, int size)
@@ -254,9 +353,10 @@ public sealed class RunnerHud : MonoBehaviour
 
         float width = Mathf.Max(1f, safe.width / scale - 24);
         TopCenter(hud, Mathf.Min(width, 568), 80, 10);
-        float resultWidth = Mathf.Min(width, 455);
-        Fit(results, new Vector2(.5f, 0), new Vector2(.5f, 0),
-            new Vector2(-resultWidth * .5f, 12), new Vector2(resultWidth * .5f, 273));
+        float resultWidth = Mathf.Min(width, 476);
+        var center = new Vector2(.5f, .46f);
+        var halfSize = new Vector2(resultWidth / 2f, ResultsHeight / 2f);
+        Fit(results, center, center, -halfSize, halfSize);
     }
 
     private RectTransform Text(RectTransform parent, string title, int size, Color color)

@@ -13,11 +13,13 @@ public sealed class RunnerScore : MonoBehaviour
     private PowerUpManager powerUps;
     private double points;
     private bool finished;
+    private int bestAtRunStart;
 
     public int DistanceMetres => Mathf.FloorToInt(furthestDistance);
     public int Coins { get; private set; }
     public int Score => (int)System.Math.Floor(points);
     public int BestScore { get; private set; }
+    public bool HasNewHighScore { get; private set; }
 
     private float CurrentMultiplier => powerUps != null && powerUps.SecondsRemaining<ScoreMultiplierPowerUp>() > 0f
         ? ScoreMultiplierPowerUp.Multiplier : multiplier;
@@ -33,7 +35,8 @@ public sealed class RunnerScore : MonoBehaviour
 
         startZ = runner.transform.position.z;
         powerUps = GetComponent<PowerUpManager>();
-        BestScore = PlayerPrefs.GetInt(BestScoreKey, 0);
+        bestAtRunStart = PlayerPrefs.GetInt(BestScoreKey, 0);
+        BestScore = bestAtRunStart;
     }
 
     private void OnEnable()
@@ -101,8 +104,14 @@ public sealed class RunnerScore : MonoBehaviour
 
     private void FinishRun()
     {
+        if (finished)
+        {
+            return;
+        }
+
         RecordDistance();
         finished = true;
+        HasNewHighScore = Score > bestAtRunStart;
         SaveBest();
     }
 

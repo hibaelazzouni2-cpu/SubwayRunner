@@ -7,8 +7,10 @@ public sealed class RunnerGameOver : MonoBehaviour
 {
     [SerializeField] private RunnerController runner;
     [SerializeField] private RunnerHud hud;
-    [SerializeField, Min(0f)] private float revealDelay = 0.95f;
+    private const float FallTimeout = 8f;
 
+    private Coroutine reveal;
+    private bool resultsShown;
     private bool restartRequested;
 
     private void Awake()
@@ -36,29 +38,44 @@ public sealed class RunnerGameOver : MonoBehaviour
             runner.PlayerDied -= ScheduleResults;
         }
 
-        StopAllCoroutines();
+        if (reveal != null)
+        {
+            StopCoroutine(reveal);
+            reveal = null;
+        }
     }
 
     private void ScheduleResults()
     {
-        StartCoroutine(RevealResults());
+        if (!resultsShown && reveal == null)
+        {
+            reveal = StartCoroutine(RevealResults());
+        }
     }
 
     private IEnumerator RevealResults()
     {
-        // Give Jake's fall time to read before revealing the results.
-        yield return new WaitForSecondsRealtime(revealDelay);
+        // Always wait a frame so the death trigger can be evaluated by the Animator.
+        float timeout = Time.unscaledTime + FallTimeout;
+        do
+        {
+            yield return null;
+        }
+        while (!runner.HasFinishedFall && Time.unscaledTime < timeout);
+
+        reveal = null;
+        resultsShown = true;
         hud.ShowResults(RestartRun);
     }
 
     private void RestartRun()
     {
-        if (restartRequested)
+        if (!resultsShown || restartRequested)
         {
             return;
         }
 
         restartRequested = true;
-        SceneManager.LoadSceneAsync(gameObject.scene.buildIndex);
+        SceneManager.LoadSceneAsync(gameObject.scene.buildIndex, LoadSceneMode.Single);
     }
 }

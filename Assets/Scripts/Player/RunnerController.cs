@@ -16,6 +16,7 @@ public sealed class RunnerController : MonoBehaviour
     internal Vector3 CollectionCenter => transform.TransformPoint(characterController.center);
 
     private static readonly int DeathTrigger = Animator.StringToHash("Death");
+    private static readonly int FallState = Animator.StringToHash("Fall");
     private static readonly int JumpTrigger = Animator.StringToHash("Jump");
     private static readonly int JumpPlaybackParameter = Animator.StringToHash("JumpPlayback");
     private static readonly int RollTrigger = Animator.StringToHash("Roll");
@@ -36,6 +37,7 @@ public sealed class RunnerController : MonoBehaviour
     private bool jumpRequested;
     private bool rollRequested;
     private bool rolling;
+    private bool moving;
     private bool controllerReduced;
     private double rollEndTime;
     private float standingHeight;
@@ -46,6 +48,20 @@ public sealed class RunnerController : MonoBehaviour
     internal void SetForwardSpeed(float speed)
     {
         forwardSpeed = speed;
+    }
+
+    internal bool HasFinishedFall
+    {
+        get
+        {
+            if (animator == null || !animator.isActiveAndEnabled)
+            {
+                return true;
+            }
+
+            AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(0);
+            return state.shortNameHash == FallState && state.normalizedTime >= 1f && !animator.IsInTransition(0);
+        }
     }
 
     private void Awake()
@@ -162,12 +178,22 @@ public sealed class RunnerController : MonoBehaviour
         jumpRequested = false;
         rollRequested = false;
         verticalSpeed = 0f;
+        forwardSpeed = 0f;
         rolling = false;
         animator.ResetTrigger(JumpTrigger);
         animator.ResetTrigger(RollTrigger);
         animator.SetBool(RollingParameter, false);
         animator.SetFloat(SpeedParameter, 0f);
+        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         animator.SetTrigger(DeathTrigger);
+        if (!moving)
+        {
+            PublishDeath();
+        }
+    }
+
+    private void PublishDeath()
+    {
         enabled = false;
         PlayerDied?.Invoke();
     }
@@ -232,10 +258,14 @@ public sealed class RunnerController : MonoBehaviour
         float verticalDistance = (verticalSpeed + 0.5f * gravity * deltaTime) * deltaTime;
         verticalSpeed += gravity * deltaTime;
 
+        moving = true;
         CollisionFlags collisions = characterController.Move(
             new Vector3(nextX - currentX, verticalDistance, forwardSpeed * deltaTime));
+        moving = false;
         if (IsDead)
         {
+            // Score and power-ups settle at the final position after Move returns.
+            PublishDeath();
             return;
         }
 
