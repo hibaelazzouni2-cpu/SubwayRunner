@@ -22,7 +22,8 @@ internal sealed class ChunkPool
         }
     }
 
-    internal void SetWindow(int first, int last, int seed, DifficultyCurve difficulty)
+    internal void SetWindow(int first, int last, int seed, DifficultyCurve difficulty,
+        PowerUpPickup magnetPrefab, PowerUpPickup jumpBootsPrefab, PowerUpPickup scoreMultiplierPrefab)
     {
         for (int slot = 0; slot < chunks.Length; slot++)
         {
@@ -41,7 +42,8 @@ internal sealed class ChunkPool
             {
                 float distance = index * TrackGenerator.ChunkLength;
                 chunk.transform.localPosition = Vector3.forward * distance;
-                chunk.Configure(index, seed, difficulty.ObstacleDensity(distance));
+                chunk.Configure(index, seed, difficulty.ObstacleDensity(distance),
+                    magnetPrefab, jumpBootsPrefab, scoreMultiplierPrefab);
                 assignedIndices[slot] = index;
             }
 

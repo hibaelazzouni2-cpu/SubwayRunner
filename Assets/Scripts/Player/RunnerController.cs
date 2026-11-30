@@ -13,9 +13,11 @@ public sealed class RunnerController : MonoBehaviour
 
     public event System.Action PlayerDied;
     public bool IsDead { get; private set; }
+    internal Vector3 CollectionCenter => transform.TransformPoint(characterController.center);
 
     private static readonly int DeathTrigger = Animator.StringToHash("Death");
     private static readonly int JumpTrigger = Animator.StringToHash("Jump");
+    private static readonly int JumpPlaybackParameter = Animator.StringToHash("JumpPlayback");
     private static readonly int RollTrigger = Animator.StringToHash("Roll");
     private static readonly int RollingParameter = Animator.StringToHash("Rolling");
     private static readonly int GroundedParameter = Animator.StringToHash("Grounded");
@@ -39,6 +41,7 @@ public sealed class RunnerController : MonoBehaviour
     private float standingHeight;
     private float standingStepOffset;
     private Vector3 standingCenter;
+    private PowerUpManager powerUps;
 
     internal void SetForwardSpeed(float speed)
     {
@@ -57,6 +60,7 @@ public sealed class RunnerController : MonoBehaviour
         standingHeight = characterController.height;
         standingStepOffset = characterController.stepOffset;
         standingCenter = characterController.center;
+        powerUps = GetComponent<PowerUpManager>();
     }
 
     private void OnEnable()
@@ -213,7 +217,11 @@ public sealed class RunnerController : MonoBehaviour
         jumpRequested = false;
         if (takeoff)
         {
-            verticalSpeed = Mathf.Sqrt(-2f * gravity * jumpHeight);
+            float heightMultiplier = powerUps != null && powerUps.SecondsRemaining<JumpBootsPowerUp>() > 0f
+                ? JumpBootsPowerUp.HeightMultiplier : 1f;
+            float airtimeScale = Mathf.Sqrt(heightMultiplier);
+            verticalSpeed = Mathf.Sqrt(-2f * gravity * jumpHeight * heightMultiplier);
+            animator.SetFloat(JumpPlaybackParameter, 1f / airtimeScale);
             animator.SetTrigger(JumpTrigger);
         }
         else if (characterController.isGrounded && verticalSpeed < 0f)

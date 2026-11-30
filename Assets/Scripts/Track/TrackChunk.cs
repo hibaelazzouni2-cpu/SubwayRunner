@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -38,8 +39,13 @@ public sealed class TrackChunk : MonoBehaviour
     [SerializeField] private Coin[] earlyCoins = Array.Empty<Coin>();
     [SerializeField] private Coin[] lateCoins = Array.Empty<Coin>();
     [SerializeField] private Coin[] rampAndRoofCoins = Array.Empty<Coin>();
+    [SerializeField] private GameObject[] sceneryVariants = Array.Empty<GameObject>();
 
-    internal void Configure(int index, int seed, float density)
+    private readonly Dictionary<PowerUpPickup, PowerUpPickup> pickups = new();
+    private PowerUpPickup pickup;
+
+    internal void Configure(int index, int seed, float density,
+        PowerUpPickup magnetPrefab, PowerUpPickup jumpBootsPrefab, PowerUpPickup scoreMultiplierPrefab)
     {
         var random = new System.Random(unchecked(seed * 486187739 ^ index * 16777619));
 
@@ -83,6 +89,55 @@ public sealed class TrackChunk : MonoBehaviour
         {
             coin.ResetForReuse();
         }
+
+        PowerUpPickup selected = (index % 3) switch
+        {
+            0 => magnetPrefab,
+            1 => jumpBootsPrefab,
+            _ => scoreMultiplierPrefab
+        };
+        ConfigurePickup(selected, earlyCoinLane);
+        ConfigureScenery(index, seed);
+    }
+
+    private void ConfigureScenery(int index, int seed)
+    {
+        if (sceneryVariants.Length == 0)
+        {
+            return;
+        }
+
+        // A separate deterministic hash keeps scenery independent of encounter and coin RNG.
+        uint variation = unchecked((uint)seed * 747796405u + (uint)index * 2891336453u);
+        variation ^= variation >> 16;
+        int selected = (int)(variation % (uint)sceneryVariants.Length);
+        for (int i = 0; i < sceneryVariants.Length; i++)
+        {
+            sceneryVariants[i].SetActive(i == selected);
+        }
+    }
+
+    private void ConfigurePickup(PowerUpPickup selected, int lane)
+    {
+        // Once created, each pickup stays with its chunk's pool slot.
+        if (pickup != null)
+        {
+            pickup.gameObject.SetActive(false);
+        }
+
+        if (selected == null)
+        {
+            return;
+        }
+
+        if (!pickups.TryGetValue(selected, out pickup))
+        {
+            pickup = Instantiate(selected, transform);
+            pickups.Add(selected, pickup);
+        }
+
+        pickup.transform.localPosition = new Vector3((lane - 1) * 2f, 0.95f, 9f);
+        pickup.ResetForReuse();
     }
 
     private static int PickCoinLane(System.Random random, Encounter encounter, int blockedLane)

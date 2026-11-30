@@ -10,6 +10,7 @@ public sealed class RunnerScore : MonoBehaviour
     private float startZ;
     private float furthestDistance;
     private float multiplier = 1f;
+    private PowerUpManager powerUps;
     private double points;
     private bool finished;
 
@@ -17,6 +18,9 @@ public sealed class RunnerScore : MonoBehaviour
     public int Coins { get; private set; }
     public int Score => (int)System.Math.Floor(points);
     public int BestScore { get; private set; }
+
+    private float CurrentMultiplier => powerUps != null && powerUps.SecondsRemaining<ScoreMultiplierPowerUp>() > 0f
+        ? ScoreMultiplierPowerUp.Multiplier : multiplier;
 
     private void Awake()
     {
@@ -28,6 +32,7 @@ public sealed class RunnerScore : MonoBehaviour
         }
 
         startZ = runner.transform.position.z;
+        powerUps = GetComponent<PowerUpManager>();
         BestScore = PlayerPrefs.GetInt(BestScoreKey, 0);
     }
 
@@ -46,10 +51,7 @@ public sealed class RunnerScore : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!finished)
-        {
-            RecordDistance();
-        }
+        RecordPendingDistance();
     }
 
     public bool TryAddCoins(int amount)
@@ -60,7 +62,7 @@ public sealed class RunnerScore : MonoBehaviour
         }
 
         Coins += amount;
-        points += (double)amount * multiplier;
+        points += (double)amount * CurrentMultiplier;
         UpdateBest();
         return true;
     }
@@ -76,10 +78,18 @@ public sealed class RunnerScore : MonoBehaviour
         multiplier = Mathf.Max(1f, value);
     }
 
+    internal void RecordPendingDistance()
+    {
+        if (!finished)
+        {
+            RecordDistance();
+        }
+    }
+
     private void RecordDistance()
     {
         float distance = Mathf.Max(furthestDistance, runner.transform.position.z - startZ);
-        points += ((double)distance - furthestDistance) * multiplier;
+        points += ((double)distance - furthestDistance) * CurrentMultiplier;
         furthestDistance = distance;
         UpdateBest();
     }

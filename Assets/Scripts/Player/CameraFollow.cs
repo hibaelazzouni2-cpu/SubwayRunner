@@ -1,14 +1,29 @@
 using UnityEngine;
 
 [DisallowMultipleComponent]
+[RequireComponent(typeof(Camera))]
 public sealed class CameraFollow : MonoBehaviour
 {
-    [SerializeField] private Transform target;
-    [SerializeField] private Vector3 offset = new Vector3(0f, 3.2f, -6f);
-    [SerializeField] private Vector3 lookOffset = new Vector3(0f, 0.6f, 4f);
-    [SerializeField, Min(0.01f)] private float smoothTime = 0.18f;
+    private const float MinimumHorizontalFov = 46f;
+    private const float CameraRadius = 0.31f;
+    private const float SurfacePadding = 0.08f;
+    private const float RecoverySpeed = 5f;
 
-    private Vector3 followVelocity;
+    [SerializeField] private Transform target;
+    [SerializeField] private Vector3 offset = new Vector3(0f, 3.05f, -5.5f);
+    [SerializeField] private Vector3 lookOffset = new Vector3(0f, 0.38f, 5.4f);
+    [SerializeField, Min(0.01f)] private float smoothTime = 0.16f;
+    [SerializeField, Range(0f, 1f)] private float laneFollow = 0.72f;
+
+    private Vector2 followPosition;
+    private Vector2 followVelocity;
+    private Camera view;
+    private float verticalFov;
+    private float viewAspect;
+    private float boomLength;
+    private float deathFocus;
+    private RunnerController runner;
+    private readonly RaycastHit[] obstructionHits = new RaycastHit[24];
 
     private void Awake()
     {
@@ -19,20 +34,68 @@ public sealed class CameraFollow : MonoBehaviour
             return;
         }
 
-        transform.position = target.position + offset;
-        AimAtTrack();
+        view = GetComponent<Camera>();
+        runner = target.GetComponent<RunnerController>();
+        verticalFov = view.fieldOfView;
+        followPosition = GetFollowPosition(target.position);
+        boomLength = offset.magnitude;
+        FrameTrack(target.position, 0f);
     }
 
     private void LateUpdate()
     {
-        transform.position = Vector3.SmoothDamp(
-            transform.position, target.position + offset, ref followVelocity,
-            smoothTime, Mathf.Infinity, Time.deltaTime);
-        AimAtTrack();
+        Vector3 position = target.position;
+        followPosition = Vector2.SmoothDamp(followPosition, GetFollowPosition(position),
+            ref followVelocity, smoothTime, Mathf.Infinity, Time.deltaTime);
+        FrameTrack(position, Time.deltaTime);
     }
 
-    private void AimAtTrack()
+    private Vector2 GetFollowPosition(Vector3 position)
     {
-        transform.LookAt(target.position + lookOffset, Vector3.up);
+        return new Vector2(position.x * laneFollow, position.y);
+    }
+
+    private void FrameTrack(Vector3 targetPosition, float deltaTime)
+    {
+        float aspect = view.aspect;
+        if (!Mathf.Approximately(aspect, viewAspect))
+        {
+            viewAspect = aspect;
+            view.fieldOfView = Mathf.Max(verticalFov, Camera.HorizontalToVerticalFieldOfView(MinimumHorizontalFov, aspect));
+        }
+
+        // A fixed trailing distance keeps Jake the same size as the run speeds up.
+        Vector3 anchor = new Vector3(followPosition.x, followPosition.y, targetPosition.z);
+        Vector3 lead = new Vector3(anchor.x * 0.65f, anchor.y, anchor.z) + lookOffset;
+        Vector3 focus = targetPosition + Vector3.up * 0.18f;
+        Vector3 boom = anchor + offset - focus;
+        float desiredDistance = boom.magnitude;
+        Vector3 direction = boom / Mathf.Max(0.01f, desiredDistance);
+        float clearance = FindClearance(focus, direction, desiredDistance);
+        boomLength = Mathf.Min(clearance, Mathf.MoveTowards(boomLength, desiredDistance, RecoverySpeed * deltaTime));
+        Vector3 cameraPosition = focus + direction * boomLength;
+
+        bool dead = runner != null && runner.IsDead;
+        deathFocus = Mathf.MoveTowards(deathFocus, dead ? 1f : 0f, deltaTime * 2.4f);
+        float obstructionFocus = Mathf.InverseLerp(desiredDistance, desiredDistance * 0.5f, boomLength);
+        Vector3 aim = Vector3.Lerp(lead, focus + Vector3.down * 0.55f, Mathf.Max(deathFocus, obstructionFocus));
+        transform.SetPositionAndRotation(cameraPosition, Quaternion.LookRotation(aim - cameraPosition, Vector3.up));
+    }
+
+    private float FindClearance(Vector3 focus, Vector3 direction, float distance)
+    {
+        int count = Physics.SphereCastNonAlloc(focus, CameraRadius, direction, obstructionHits,
+            distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        float closest = distance;
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = obstructionHits[i];
+            if (!hit.collider.transform.IsChildOf(target))
+            {
+                closest = Mathf.Min(closest, Mathf.Max(0.06f, hit.distance - SurfacePadding));
+            }
+        }
+
+        return closest;
     }
 }

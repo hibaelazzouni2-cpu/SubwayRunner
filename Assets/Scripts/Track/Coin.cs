@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -7,7 +8,43 @@ public sealed class Coin : MonoBehaviour
     [SerializeField] private Transform visual;
     [SerializeField] private float spinSpeed = 180f;
 
+    private static readonly List<Coin> activeCoins = new List<Coin>();
+    internal static IReadOnlyList<Coin> ActiveCoins => activeCoins;
+
     private bool collected;
+    private bool pulled;
+    private Vector3 positionBeforePull;
+
+    private void OnEnable()
+    {
+        activeCoins.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        activeCoins.Remove(this);
+        RestoreMagnetPosition();
+    }
+
+    internal void MoveForMagnet(Vector3 position)
+    {
+        if (!pulled)
+        {
+            positionBeforePull = transform.localPosition;
+            pulled = true;
+        }
+
+        transform.position = position;
+    }
+
+    internal void RestoreMagnetPosition()
+    {
+        if (pulled)
+        {
+            transform.localPosition = positionBeforePull;
+            pulled = false;
+        }
+    }
 
     private void Update()
     {

@@ -1,3 +1,4 @@
+﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -5,36 +6,49 @@ using UnityEngine.SceneManagement;
 public sealed class RunnerGameOver : MonoBehaviour
 {
     [SerializeField] private RunnerController runner;
+    [SerializeField] private RunnerHud hud;
+    [SerializeField, Min(0f)] private float revealDelay = 0.95f;
 
-    private bool visible;
     private bool restartRequested;
 
     private void Awake()
     {
-        if (runner == null)
+        if (runner == null || hud == null)
         {
-            Debug.LogError("Assign the RunnerController to the Game Over display.", this);
+            Debug.LogError("Assign RunnerController and RunnerHud to the results screen.", this);
             enabled = false;
         }
     }
 
     private void OnEnable()
     {
-        visible = runner.IsDead;
-        runner.PlayerDied += ShowGameOver;
+        runner.PlayerDied += ScheduleResults;
+        if (runner.IsDead)
+        {
+            ScheduleResults();
+        }
     }
 
     private void OnDisable()
     {
         if (runner != null)
         {
-            runner.PlayerDied -= ShowGameOver;
+            runner.PlayerDied -= ScheduleResults;
         }
+
+        StopAllCoroutines();
     }
 
-    private void ShowGameOver()
+    private void ScheduleResults()
     {
-        visible = true;
+        StartCoroutine(RevealResults());
+    }
+
+    private IEnumerator RevealResults()
+    {
+        // Give Jake's fall time to read before revealing the results.
+        yield return new WaitForSecondsRealtime(revealDelay);
+        hud.ShowResults(RestartRun);
     }
 
     private void RestartRun()
@@ -46,28 +60,5 @@ public sealed class RunnerGameOver : MonoBehaviour
 
         restartRequested = true;
         SceneManager.LoadSceneAsync(gameObject.scene.buildIndex);
-    }
-
-    private void OnGUI()
-    {
-        if (!visible)
-        {
-            return;
-        }
-
-        float width = Mathf.Min(360f, Screen.width - 24f);
-        var panel = new Rect((Screen.width - width) * 0.5f, Screen.height * 0.28f, width, 118f);
-        GUI.Box(panel, GUIContent.none);
-        var title = new GUIStyle(GUI.skin.label)
-        {
-            alignment = TextAnchor.MiddleCenter,
-            fontSize = 28,
-            fontStyle = FontStyle.Bold
-        };
-        GUI.Label(new Rect(panel.x, panel.y + 8f, width, 48f), "Game Over", title);
-        if (GUI.Button(new Rect(panel.center.x - 80f, panel.y + 64f, 160f, 36f), "Restart"))
-        {
-            RestartRun();
-        }
     }
 }
