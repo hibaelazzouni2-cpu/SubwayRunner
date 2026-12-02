@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -7,6 +8,9 @@ public sealed class RunnerScore : MonoBehaviour
 
     [SerializeField] private RunnerController runner;
 
+    private const string KeyTotalPreference = "SubwayRunner.Keys";
+
+    private readonly HashSet<int> collectedKeyChunks = new();
     private float startZ;
     private float furthestDistance;
     private float multiplier = 1f;
@@ -17,6 +21,7 @@ public sealed class RunnerScore : MonoBehaviour
 
     public int DistanceMetres => Mathf.FloorToInt(furthestDistance);
     public int Coins { get; private set; }
+    public int Keys { get; private set; }
     public int Score => (int)System.Math.Floor(points);
     public int BestScore { get; private set; }
     public bool HasNewHighScore { get; private set; }
@@ -37,6 +42,7 @@ public sealed class RunnerScore : MonoBehaviour
         powerUps = GetComponent<PowerUpManager>();
         bestAtRunStart = PlayerPrefs.GetInt(BestScoreKey, 0);
         BestScore = bestAtRunStart;
+        Keys = Mathf.Max(0, PlayerPrefs.GetInt(KeyTotalPreference, 0));
     }
 
     private void OnEnable()
@@ -67,6 +73,22 @@ public sealed class RunnerScore : MonoBehaviour
         Coins += amount;
         points += (double)amount * CurrentMultiplier;
         UpdateBest();
+        return true;
+    }
+
+    internal bool TryCollectKey(int chunkIndex)
+    {
+        if (finished || !isActiveAndEnabled || runner.IsDead || !collectedKeyChunks.Add(chunkIndex))
+        {
+            return false;
+        }
+
+        if (Keys < int.MaxValue)
+        {
+            Keys++;
+            PlayerPrefs.SetInt(KeyTotalPreference, Keys);
+            PlayerPrefs.Save();
+        }
         return true;
     }
 

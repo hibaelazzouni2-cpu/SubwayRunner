@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -15,7 +15,7 @@ public sealed class RunnerHud : MonoBehaviour
     [SerializeField] private Texture2D scoreMultiplierIcon;
     [SerializeField] private Texture2D resultsIcons;
 
-    private const float ResultsHeight = 326f;
+    private const float ResultsHeight = 454f;
     private const float ResultsRevealTime = 0.32f;
     private static readonly Color Ink = new Color32(15, 33, 50, 250);
     private static readonly Color Tile = new Color32(29, 54, 73, 255);
@@ -25,6 +25,7 @@ public sealed class RunnerHud : MonoBehaviour
     private static readonly Color ResultsBlue = new Color32(12, 30, 54, 255);
     private static readonly Color ResultsTile = new Color32(23, 49, 78, 255);
     private static readonly Color DarkGold = new Color32(95, 66, 31, 255);
+    private static readonly Color KeyBlue = new Color32(96, 190, 255, 255);
     private static readonly string[] StatNames = { "SCORE", "COINS", "DISTANCE", "BEST" };
     private static readonly Color[] StatColors = { Color.white, Gold, Color.white, Mint };
 
@@ -36,9 +37,10 @@ public sealed class RunnerHud : MonoBehaviour
         public int shownSeconds = -1;
     }
 
-    private readonly TMP_Text[] liveValues = new TMP_Text[4];
+    private readonly TMP_Text[] liveValues = new TMP_Text[5];
     private readonly TMP_Text[] resultValues = new TMP_Text[4];
-    private readonly int[] lastValues = { -1, -1, -1, -1 };
+    private readonly int[] lastValues = { -1, -1, -1, -1, -1 };
+    private Texture2D keyIcon;
     private TMP_FontAsset font;
     private Texture2D panelTexture;
     private Sprite panelSprite;
@@ -52,6 +54,12 @@ public sealed class RunnerHud : MonoBehaviour
     private CanvasGroup resultsFade;
     private float revealStarted;
     private Button restart;
+    private Button openBox;
+    private RawImage rewardImage;
+    private TMP_Text rewardTitle;
+    private TMP_Text rewardHint;
+    private MysteryBoxPreview rewardPreview;
+    private float resultsScale = 1f;
     private readonly BonusView[] bonuses = new BonusView[3];
     private Rect lastSafeArea;
     private Vector2Int lastScreenSize;
@@ -88,6 +96,12 @@ public sealed class RunnerHud : MonoBehaviour
 
     private void OnDestroy()
     {
+        rewardPreview?.Dispose();
+        if (keyIcon != null)
+        {
+            Destroy(keyIcon);
+        }
+
         if (panelSprite != null)
         {
             Destroy(panelSprite);
@@ -118,7 +132,8 @@ public sealed class RunnerHud : MonoBehaviour
         resultsFade.alpha = dimmerFade.alpha = 0f;
         resultsFade.interactable = false;
         resultsFade.blocksRaycasts = false;
-        results.localScale = Vector3.one * 0.95f;
+        results.localScale = Vector3.one * (resultsScale * 0.95f);
+        rewardPreview = new MysteryBoxPreview(rewardImage, ResultsTile);
         revealStarted = Time.unscaledTime;
         dimmer.gameObject.SetActive(true);
         results.gameObject.SetActive(true);
@@ -130,6 +145,13 @@ public sealed class RunnerHud : MonoBehaviour
         if (results.gameObject.activeSelf)
         {
             AnimateResults();
+            if (rewardPreview.Update() && !rewardHint.gameObject.activeSelf)
+            {
+                rewardTitle.text = "YOU WON A HOVERBOARD!";
+                rewardHint.gameObject.SetActive(true);
+                openBox.gameObject.SetActive(false);
+                restart.Select();
+            }
             return;
         }
 
@@ -193,10 +215,11 @@ public sealed class RunnerHud : MonoBehaviour
         dimmer.gameObject.SetActive(false);
         safeRoot = Child(root, "Safe area");
         hud = Box(safeRoot, "Run stats", Ink);
-        for (int i = 0; i < liveValues.Length; i++)
+        for (int i = 0; i < StatNames.Length; i++)
         {
-            liveValues[i] = AddStat(hud, i, 4, 71, 58, 24);
+            liveValues[i] = AddStat(hud, i, liveValues.Length, 71, 58, 24);
         }
+        liveValues[4] = AddKeyStat();
 
         bonuses[0] = AddBonus("MAGNET", magnetIcon, Mint);
         bonuses[1] = AddBonus("JUMP BOOTS", jumpBootsIcon, Gold);
@@ -242,6 +265,8 @@ public sealed class RunnerHud : MonoBehaviour
             resultValues[i] = amount.GetComponent<TMP_Text>();
         }
 
+        BuildMysteryBox();
+
         RectTransform action = Box(results, "Play again", Gold);
         Fit(action, Vector2.zero, Vector2.right, new Vector2(16, 15), new Vector2(-16, 65));
         Image image = action.GetComponent<Image>();
@@ -264,6 +289,46 @@ public sealed class RunnerHud : MonoBehaviour
         results.gameObject.SetActive(false);
     }
 
+    private void BuildMysteryBox()
+    {
+        RectTransform card = Box(results, "Mystery Box reward", ResultsTile);
+        Fit(card, Vector2.up, Vector2.one, new Vector2(16, -374), new Vector2(-16, -260));
+
+        RectTransform preview = Child(card, "3D reward preview");
+        Fit(preview, Vector2.zero, Vector2.up, new Vector2(7, 4), new Vector2(113, -4));
+        rewardImage = preview.gameObject.AddComponent<RawImage>();
+        rewardImage.raycastTarget = false;
+
+        RectTransform title = Text(card, "MYSTERY BOX", 22, Color.white);
+        Fit(title, Vector2.zero, Vector2.one, new Vector2(117, 57), new Vector2(-10, -12));
+        rewardTitle = title.GetComponent<TMP_Text>();
+
+        RectTransform action = Box(card, "Open Box", Gold);
+        Fit(action, Vector2.zero, Vector2.right, new Vector2(123, 12), new Vector2(-16, 51));
+        Image image = action.GetComponent<Image>();
+        image.raycastTarget = true;
+        openBox = action.gameObject.AddComponent<Button>();
+        openBox.targetGraphic = image;
+        Fit(Text(action, "OPEN BOX", 18, Ink), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        openBox.onClick.AddListener(OpenMysteryBox);
+
+        RectTransform hint = Text(card, "Press H during your next run", 15, Mint);
+        Fit(hint, Vector2.zero, Vector2.right, new Vector2(117, 12), new Vector2(-10, 51));
+        rewardHint = hint.GetComponent<TMP_Text>();
+        hint.gameObject.SetActive(false);
+    }
+
+    private void OpenMysteryBox()
+    {
+        if (rewardPreview == null || !rewardPreview.TryOpen())
+        {
+            return;
+        }
+
+        openBox.interactable = false;
+        HoverboardInventory.Award();
+    }
+
     private void AnimateResults()
     {
         if (resultsFade.interactable)
@@ -275,7 +340,7 @@ public sealed class RunnerHud : MonoBehaviour
         float remaining = 1f - t;
         float eased = 1f - remaining * remaining * remaining;
         resultsFade.alpha = dimmerFade.alpha = eased;
-        results.localScale = Vector3.one * Mathf.Lerp(0.95f, 1f, eased);
+        results.localScale = Vector3.one * (resultsScale * Mathf.Lerp(0.95f, 1f, eased));
         if (t >= 1f)
         {
             resultsFade.blocksRaycasts = true;
@@ -308,6 +373,42 @@ public sealed class RunnerHud : MonoBehaviour
             new Vector2(4, -top), new Vector2(-4, -top + height));
         Fit(Text(card, StatNames[index], 11, Muted), Vector2.zero, Vector2.one, new Vector2(3, 27), new Vector2(-3, -3));
         RectTransform value = Text(card, "0", size, StatColors[index]);
+        Fit(value, Vector2.zero, Vector2.one, new Vector2(3, 3), new Vector2(-3, -19));
+        return value.GetComponent<TMP_Text>();
+    }
+
+    private TMP_Text AddKeyStat()
+    {
+        RectTransform card = Box(hud, "Keys", Tile);
+        Fit(card, new Vector2(0.8f, 1f), Vector2.one, new Vector2(4, -71), new Vector2(-4, -13));
+
+        const int size = 24;
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                int radiusSquared = (x - 6) * (x - 6) + (y - 13) * (y - 13);
+                bool bow = radiusSquared <= 36 && radiusSquared >= 9;
+                bool shaft = x >= 10 && x <= 22 && y >= 12 && y <= 14;
+                bool teeth = (x == 17 || x >= 21) && x <= 22 && y >= 8 && y < 12;
+                if (bow || shaft || teeth)
+                {
+                    pixels[y * size + x] = (Color32)KeyBlue;
+                }
+            }
+        }
+
+        keyIcon = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        keyIcon.SetPixels32(pixels);
+        keyIcon.Apply(false, true);
+
+        RectTransform icon = Child(card, "Key icon");
+        var image = icon.gameObject.AddComponent<RawImage>();
+        image.texture = keyIcon;
+        image.raycastTarget = false;
+        TopCenter(icon, 22, 22, 3);
+        RectTransform value = Text(card, "0", 24, KeyBlue);
         Fit(value, Vector2.zero, Vector2.one, new Vector2(3, 3), new Vector2(-3, -19));
         return value.GetComponent<TMP_Text>();
     }
@@ -354,9 +455,14 @@ public sealed class RunnerHud : MonoBehaviour
         float width = Mathf.Max(1f, safe.width / scale - 24);
         TopCenter(hud, Mathf.Min(width, 568), 80, 10);
         float resultWidth = Mathf.Min(width, 476);
-        var center = new Vector2(.5f, .46f);
+        var center = new Vector2(.5f, .5f);
         var halfSize = new Vector2(resultWidth / 2f, ResultsHeight / 2f);
         Fit(results, center, center, -halfSize, halfSize);
+        resultsScale = Mathf.Clamp01(Mathf.Max(1f, safe.height / scale - 16f) / ResultsHeight);
+        if (resultsFade.interactable)
+        {
+            results.localScale = Vector3.one * resultsScale;
+        }
     }
 
     private RectTransform Text(RectTransform parent, string title, int size, Color color)
@@ -382,7 +488,8 @@ public sealed class RunnerHud : MonoBehaviour
         0 => score.Score,
         1 => score.Coins,
         2 => score.DistanceMetres,
-        _ => score.BestScore
+        3 => score.BestScore,
+        _ => score.Keys
     };
 
     private static void SetStat(TMP_Text view, int index, int amount)

@@ -44,6 +44,9 @@ public sealed class RunnerController : MonoBehaviour
     private float standingStepOffset;
     private Vector3 standingCenter;
     private PowerUpManager powerUps;
+    private Transform hoverboard;
+    private Material hoverboardMaterial;
+    private Collider passedHazard;
 
     internal void SetForwardSpeed(float speed)
     {
@@ -84,6 +87,7 @@ public sealed class RunnerController : MonoBehaviour
         runnerInput.LaneChangeRequested += ChangeLane;
         runnerInput.JumpRequested += RequestJump;
         runnerInput.RollRequested += RequestRoll;
+        runnerInput.HoverboardRequested += ActivateHoverboard;
     }
 
     private void OnDisable()
@@ -93,7 +97,49 @@ public sealed class RunnerController : MonoBehaviour
             runnerInput.LaneChangeRequested -= ChangeLane;
             runnerInput.JumpRequested -= RequestJump;
             runnerInput.RollRequested -= RequestRoll;
+            runnerInput.HoverboardRequested -= ActivateHoverboard;
         }
+    }
+
+    private void OnDestroy()
+    {
+        if (hoverboardMaterial != null)
+        {
+            Destroy(hoverboardMaterial);
+        }
+    }
+
+    private void ActivateHoverboard()
+    {
+        if (IsDead || hoverboard != null || !HoverboardInventory.TryUse())
+        {
+            return;
+        }
+
+        hoverboardMaterial = RewardModels.CreateMaterial();
+        hoverboard = RewardModels.CreateHoverboard(transform, hoverboardMaterial, gameObject.layer);
+        hoverboard.localPosition = standingCenter - Vector3.up * (standingHeight * 0.5f - 0.04f);
+        hoverboard.localScale = Vector3.one * 0.86f;
+    }
+
+    private void RestorePassedHazard()
+    {
+        if (passedHazard == null)
+        {
+            return;
+        }
+
+        if (passedHazard.enabled && passedHazard.gameObject.activeInHierarchy &&
+            passedHazard.bounds.max.z >= characterController.bounds.min.z)
+        {
+            return;
+        }
+
+        if (Physics.GetIgnoreCollision(characterController, passedHazard))
+        {
+            Physics.IgnoreCollision(characterController, passedHazard, false);
+        }
+        passedHazard = null;
     }
 
     private void RequestJump()
@@ -174,6 +220,23 @@ public sealed class RunnerController : MonoBehaviour
             return;
         }
 
+        if (hit.collider == passedHazard)
+        {
+            return;
+        }
+
+        if (hoverboard != null)
+        {
+            hoverboard.gameObject.SetActive(false);
+            Destroy(hoverboard.gameObject);
+            hoverboard = null;
+            Destroy(hoverboardMaterial);
+            hoverboardMaterial = null;
+            passedHazard = hit.collider;
+            Physics.IgnoreCollision(characterController, passedHazard);
+            return;
+        }
+
         IsDead = true;
         jumpRequested = false;
         rollRequested = false;
@@ -227,6 +290,7 @@ public sealed class RunnerController : MonoBehaviour
             return;
         }
 
+        RestorePassedHazard();
         float deltaTime = Time.deltaTime;
         float currentX = transform.position.x;
         float targetX = (laneIndex - CenterLane) * LaneSpacing;

@@ -43,9 +43,11 @@ public sealed class TrackChunk : MonoBehaviour
 
     private readonly Dictionary<PowerUpPickup, PowerUpPickup> pickups = new();
     private PowerUpPickup pickup;
+    private KeyPickup key;
 
     internal void Configure(int index, int seed, float density,
-        PowerUpPickup magnetPrefab, PowerUpPickup jumpBootsPrefab, PowerUpPickup scoreMultiplierPrefab)
+        PowerUpPickup magnetPrefab, PowerUpPickup jumpBootsPrefab, PowerUpPickup scoreMultiplierPrefab,
+        KeyPickup keyPrefab)
     {
         var random = new System.Random(unchecked(seed * 486187739 ^ index * 16777619));
 
@@ -84,7 +86,8 @@ public sealed class TrackChunk : MonoBehaviour
         var coinRandom = new System.Random(unchecked(seed * 16777619 ^ index * 486187739 ^ 0x5231));
         int earlyCoinLane = index == 0 ? 1 : PickCoinLane(coinRandom, earlyEncounter, earlyLane);
         PlaceCoinLine(earlyCoins, earlyCoinLane);
-        PlaceCoinLine(lateCoins, PickCoinLane(coinRandom, lateEncounter, lateLane));
+        int lateCoinLane = PickCoinLane(coinRandom, lateEncounter, lateLane);
+        PlaceCoinLine(lateCoins, lateCoinLane);
         foreach (Coin coin in rampAndRoofCoins)
         {
             coin.ResetForReuse();
@@ -97,7 +100,27 @@ public sealed class TrackChunk : MonoBehaviour
             _ => scoreMultiplierPrefab
         };
         ConfigurePickup(selected, earlyCoinLane);
+        ConfigureKey(keyPrefab, index, lateCoinLane);
         ConfigureScenery(index, seed);
+    }
+
+    private void ConfigureKey(KeyPickup prefab, int index, int lane)
+    {
+        if (prefab == null || index % 5 != 0)
+        {
+            if (key != null)
+            {
+                key.gameObject.SetActive(false);
+            }
+            return;
+        }
+
+        if (key == null)
+        {
+            key = Instantiate(prefab, transform);
+        }
+
+        key.Place(index, lane);
     }
 
     private void ConfigureScenery(int index, int seed)

@@ -10,6 +10,9 @@ public sealed class RunnerInput : MonoBehaviour
     public event Action JumpRequested;
     public event Action RollRequested;
 
+    public event Action HoverboardRequested;
+
+    private InputAction hoverboard;
     private InputAction jump;
     private InputAction roll;
     private InputAction left;
@@ -17,6 +20,7 @@ public sealed class RunnerInput : MonoBehaviour
 
     private void Awake()
     {
+        hoverboard = new InputAction("Hoverboard", InputActionType.Button, "<Keyboard>/h");
         jump = new InputAction("Jump", InputActionType.Button, "<Keyboard>/space");
         roll = new InputAction("Roll", InputActionType.Button, "<Keyboard>/downArrow");
         roll.AddBinding("<Keyboard>/s");
@@ -32,6 +36,8 @@ public sealed class RunnerInput : MonoBehaviour
 
     private void OnEnable()
     {
+        hoverboard.performed += OnHoverboard;
+        hoverboard.Enable();
         roll.performed += OnRoll;
         roll.Enable();
         jump.performed += OnJump;
@@ -44,6 +50,8 @@ public sealed class RunnerInput : MonoBehaviour
 
     private void OnDisable()
     {
+        hoverboard.Disable();
+        hoverboard.performed -= OnHoverboard;
         roll.Disable();
         roll.performed -= OnRoll;
         jump.Disable();
@@ -56,10 +64,16 @@ public sealed class RunnerInput : MonoBehaviour
 
     private void OnDestroy()
     {
+        hoverboard?.Dispose();
         roll?.Dispose();
         jump?.Dispose();
         left?.Dispose();
         right?.Dispose();
+    }
+
+    private void OnHoverboard(InputAction.CallbackContext context)
+    {
+        HoverboardRequested?.Invoke();
     }
 
     private void OnRoll(InputAction.CallbackContext context)

@@ -16,6 +16,7 @@ public sealed class TrackGenerator : MonoBehaviour
     [SerializeField] private PowerUpPickup magnetPrefab;
     [SerializeField] private PowerUpPickup jumpBootsPrefab;
     [SerializeField] private PowerUpPickup scoreMultiplierPrefab;
+    [SerializeField] private KeyPickup keyPrefab;
     [SerializeField] private int seed = 2026;
     [SerializeField] private DifficultyCurve difficulty = new DifficultyCurve();
 
@@ -65,6 +66,6 @@ public sealed class TrackGenerator : MonoBehaviour
         currentIndex = nextIndex;
         int first = Mathf.Max(0, currentIndex - ChunksBehind);
         int last = currentIndex + ChunksAhead;
-        pool.SetWindow(first, last, seed, difficulty, magnetPrefab, jumpBootsPrefab, scoreMultiplierPrefab);
+        pool.SetWindow(first, last, seed, difficulty, magnetPrefab, jumpBootsPrefab, scoreMultiplierPrefab, keyPrefab);
     }
 }
