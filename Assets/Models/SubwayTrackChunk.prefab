@@ -243,6 +243,8 @@ Transform:
   - {fileID: 8982638715325659929}
   - {fileID: 93149456195086611}
   - {fileID: 484929866634044253}
+  - {fileID: 7558400000900000001}
+  - {fileID: 7558400000900000011}
   m_Father: {fileID: 4912188863545420108}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1037414563108552971
@@ -354,11 +356,117 @@ MeshCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 5
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -4920630608470374146, guid: 3fc1c63d7ca69bc49a74e2b13da40220, type: 3}
+--- !u!1 &7558400000900000000
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7558400000900000001}
+  - component: {fileID: 7558400000900000002}
+  m_Layer: 0
+  m_Name: Walkable ramp collision
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7558400000900000001
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7558400000900000000}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.1858167, y: 0, z: 0, w: 0.9825844}
+  m_LocalPosition: {x: 0, y: 1.3291433, z: -3.5969097}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4136103750868075239}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &7558400000900000002
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7558400000900000000}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.76, y: 0.12, z: 6.9284486}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &7558400000900000010
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7558400000900000011}
+  - component: {fileID: 7558400000900000012}
+  m_Layer: 0
+  m_Name: Roof landing collision
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7558400000900000011
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7558400000900000010}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 2.59, z: -0.1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4136103750868075239}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &7558400000900000012
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7558400000900000010}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.76, y: 0.12, z: 0.7}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &1126579025940749563
 GameObject:
   m_ObjectHideFlags: 0
@@ -1083,6 +1191,11 @@ MonoBehaviour:
   - {fileID: 7558400000400000000}
   - {fileID: 7558400000400000010}
   - {fileID: 7558400000400000020}
+  signalHousing: {fileID: 2100000, guid: 82554b245b2056799c4d1f0f8c76516b, type: 2}
+  warningYellow: {fileID: 2100000, guid: 01ae638bbe6a51d2ba92f9d01436f8b2, type: 2}
+  signalRed: {fileID: 2100000, guid: 18cdcbef72cd506c9cc06a6d8bccb63c, type: 2}
+  signalAmber: {fileID: 2100000, guid: 052c328d94955be6b7948655dd890726, type: 2}
+  signalGreen: {fileID: 2100000, guid: e495a4256bab5271aefcba2d4efe5698, type: 2}
 --- !u!1 &4132883204239573240
 GameObject:
   m_ObjectHideFlags: 0

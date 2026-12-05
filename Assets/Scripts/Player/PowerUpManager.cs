@@ -37,7 +37,7 @@ public sealed class PowerUpManager : MonoBehaviour
 
     public bool TryActivate(IPowerUp effect)
     {
-        if (!isActiveAndEnabled || runner.IsDead || effect == null || effect.Duration <= 0f)
+        if (!isActiveAndEnabled || runner.IsDead || runner.IsWaitingForPlay || effect == null || effect.Duration <= 0f)
         {
             return false;
         }

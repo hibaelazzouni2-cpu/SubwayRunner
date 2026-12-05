@@ -9,6 +9,15 @@ internal static class RewardModels
     private static readonly Color Violet = new Color32(108, 62, 220, 255);
     private static readonly Color Navy = new Color32(30, 32, 86, 255);
 
+    private static readonly Color BoxPurple = new Color32(115, 54, 206, 255);
+    private static readonly Color LidPurple = new Color32(166, 91, 250, 255);
+    internal static readonly Color BoxTrim = new Color32(255, 145, 46, 255);
+    private static readonly Vector2[] QuestionPath =
+    {
+        new(-0.16f, 0.17f), new(-0.10f, 0.23f), new(0.06f, 0.23f),
+        new(0.15f, 0.16f), new(0.14f, 0.06f), new(0f, -0.03f), new(0f, -0.10f)
+    };
+
     internal static Material CreateMaterial()
     {
         Material asset = Resources.Load<Material>("Runner Reward");
@@ -21,6 +30,33 @@ internal static class RewardModels
             ? Shader.Find("Unlit/Color")
             : Shader.Find("Universal Render Pipeline/Unlit");
         return new Material(shader);
+    }
+
+    internal static Transform CreateMysteryBox(Transform parent, Material material, int layer, out Transform lid)
+    {
+        Transform box = Group(parent, "Mystery Box");
+        Part(box, "Body", new Vector3(0f, -0.19f, 0f), new Vector3(1.21f, 0.78f, 1.05f), BoxPurple, material, layer);
+        Part(box, "Front panel", new Vector3(0f, -0.17f, -0.54f), new Vector3(0.88f, 0.59f, 0.04f), LidPurple, material, layer);
+        Part(box, "Side panel", new Vector3(0.62f, -0.17f, 0f), new Vector3(0.04f, 0.57f, 0.77f), LidPurple, material, layer);
+        Part(box, "Gold base", new Vector3(0f, -0.56f, 0f), new Vector3(1.25f, 0.10f, 1.09f), BoxTrim, material, layer);
+
+        for (int i = 1; i < QuestionPath.Length; i++)
+        {
+            Vector2 start = QuestionPath[i - 1];
+            Vector2 line = QuestionPath[i] - start;
+            Vector2 center = start + line * 0.5f;
+            Transform stroke = Part(box, "Question mark stroke", new Vector3(center.x, center.y - 0.13f, -0.573f),
+                new Vector3(line.magnitude + 0.06f, 0.067f, 0.035f), Gold, material, layer);
+            stroke.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(line.y, line.x) * Mathf.Rad2Deg);
+        }
+        Part(box, "Question mark dot", new Vector3(0f, -0.35f, -0.573f),
+            new Vector3(0.08f, 0.08f, 0.035f), Gold, material, layer);
+
+        lid = Group(box, "Hinged lid");
+        lid.localPosition = new Vector3(0f, 0.23f, 0.56f);
+        Part(lid, "Lid", new Vector3(0f, 0.07f, -0.56f), new Vector3(1.35f, 0.19f, 1.17f), LidPurple, material, layer);
+        Part(lid, "Ribbon", new Vector3(0f, 0.17f, -0.56f), new Vector3(0.24f, 0.035f, 1.18f), Gold, material, layer);
+        return box;
     }
 
     internal static Transform CreateHoverboard(Transform parent, Material material, int layer)

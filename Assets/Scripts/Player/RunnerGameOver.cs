@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -12,6 +12,7 @@ public sealed class RunnerGameOver : MonoBehaviour
     private Coroutine reveal;
     private bool resultsShown;
     private bool restartRequested;
+    private static bool playOnReload;
 
     private void Awake()
     {
@@ -20,6 +21,24 @@ public sealed class RunnerGameOver : MonoBehaviour
             Debug.LogError("Assign RunnerController and RunnerHud to the results screen.", this);
             enabled = false;
         }
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetLaunchMode()
+    {
+        playOnReload = false;
+    }
+
+    private void Start()
+    {
+        if (playOnReload)
+        {
+            playOnReload = false;
+            return;
+        }
+
+        runner.SetWaitingForPlay(true);
+        hud.ShowMainMenu(() => runner.SetWaitingForPlay(false));
     }
 
     private void OnEnable()
@@ -65,10 +84,10 @@ public sealed class RunnerGameOver : MonoBehaviour
 
         reveal = null;
         resultsShown = true;
-        hud.ShowResults(RestartRun);
+        hud.ShowResults(() => ReloadRun(true), () => ReloadRun(false));
     }
 
-    private void RestartRun()
+    private void ReloadRun(bool startImmediately)
     {
         if (!resultsShown || restartRequested)
         {
@@ -76,6 +95,7 @@ public sealed class RunnerGameOver : MonoBehaviour
         }
 
         restartRequested = true;
+        playOnReload = startImmediately;
         SceneManager.LoadSceneAsync(gameObject.scene.buildIndex, LoadSceneMode.Single);
     }
 }

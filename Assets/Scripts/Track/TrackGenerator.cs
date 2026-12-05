@@ -23,6 +23,8 @@ public sealed class TrackGenerator : MonoBehaviour
     [SerializeField, HideInInspector] private ChunkPool pool = new ChunkPool();
     [SerializeField, HideInInspector] private int currentIndex = -1;
 
+    private MysteryBoxRun mysteryBox;
+
     private void Awake()
     {
         if (runner == null || chunkPrefab == null || firstChunk == null)
@@ -32,6 +34,11 @@ public sealed class TrackGenerator : MonoBehaviour
             return;
         }
 
+        if (runner.TryGetComponent(out RunnerScore score))
+        {
+            mysteryBox = score.MysteryBox;
+        }
+
         pool.Initialize(chunkPrefab, firstChunk, transform, PoolSize);
         Update();
         LateUpdate();
@@ -39,7 +46,7 @@ public sealed class TrackGenerator : MonoBehaviour
 
     private void Update()
     {
-        if (runner.IsDead)
+        if (runner.IsDead || runner.IsWaitingForPlay)
         {
             return;
         }
@@ -51,7 +58,7 @@ public sealed class TrackGenerator : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (runner.IsDead)
+        if (runner.IsDead || runner.IsWaitingForPlay)
         {
             return;
         }
@@ -66,6 +73,6 @@ public sealed class TrackGenerator : MonoBehaviour
         currentIndex = nextIndex;
         int first = Mathf.Max(0, currentIndex - ChunksBehind);
         int last = currentIndex + ChunksAhead;
-        pool.SetWindow(first, last, seed, difficulty, magnetPrefab, jumpBootsPrefab, scoreMultiplierPrefab, keyPrefab);
+        pool.SetWindow(first, last, seed, difficulty, magnetPrefab, jumpBootsPrefab, scoreMultiplierPrefab, keyPrefab, mysteryBox);
     }
 }

@@ -22,6 +22,7 @@ public sealed class RunnerScore : MonoBehaviour
     public int DistanceMetres => Mathf.FloorToInt(furthestDistance);
     public int Coins { get; private set; }
     public int Keys { get; private set; }
+    internal MysteryBoxRun MysteryBox { get; } = new MysteryBoxRun();
     public int Score => (int)System.Math.Floor(points);
     public int BestScore { get; private set; }
     public bool HasNewHighScore { get; private set; }
@@ -65,7 +66,7 @@ public sealed class RunnerScore : MonoBehaviour
 
     public bool TryAddCoins(int amount)
     {
-        if (amount <= 0 || finished || !isActiveAndEnabled || runner.IsDead)
+        if (amount <= 0 || finished || !isActiveAndEnabled || runner.IsDead || runner.IsWaitingForPlay)
         {
             return false;
         }
@@ -76,9 +77,11 @@ public sealed class RunnerScore : MonoBehaviour
         return true;
     }
 
+    internal bool TryCollectMysteryBox() => !finished && !runner.IsDead && !runner.IsWaitingForPlay && MysteryBox.TryCollect();
+
     internal bool TryCollectKey(int chunkIndex)
     {
-        if (finished || !isActiveAndEnabled || runner.IsDead || !collectedKeyChunks.Add(chunkIndex))
+        if (finished || !isActiveAndEnabled || runner.IsDead || runner.IsWaitingForPlay || !collectedKeyChunks.Add(chunkIndex))
         {
             return false;
         }
@@ -105,7 +108,7 @@ public sealed class RunnerScore : MonoBehaviour
 
     internal void RecordPendingDistance()
     {
-        if (!finished)
+        if (!finished && !runner.IsWaitingForPlay)
         {
             RecordDistance();
         }
@@ -133,6 +136,7 @@ public sealed class RunnerScore : MonoBehaviour
 
         RecordDistance();
         finished = true;
+        MysteryBox.Finish();
         HasNewHighScore = Score > bestAtRunStart;
         SaveBest();
     }

@@ -13,6 +13,8 @@ public sealed class RunnerController : MonoBehaviour
 
     public event System.Action PlayerDied;
     public bool IsDead { get; private set; }
+    internal bool IsWaitingForPlay { get; private set; }
+    private float animatorSpeedBeforeMenu;
     internal Vector3 CollectionCenter => transform.TransformPoint(characterController.center);
 
     private static readonly int DeathTrigger = Animator.StringToHash("Death");
@@ -47,6 +49,22 @@ public sealed class RunnerController : MonoBehaviour
     private Transform hoverboard;
     private Material hoverboardMaterial;
     private Collider passedHazard;
+
+    internal void SetWaitingForPlay(bool waiting)
+    {
+        if (IsDead || waiting == IsWaitingForPlay)
+        {
+            return;
+        }
+
+        IsWaitingForPlay = waiting;
+        if (waiting)
+        {
+            animatorSpeedBeforeMenu = animator.speed;
+        }
+        animator.speed = waiting ? 0f : animatorSpeedBeforeMenu;
+        enabled = !waiting;
+    }
 
     internal void SetForwardSpeed(float speed)
     {
