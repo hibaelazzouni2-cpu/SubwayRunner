@@ -10,11 +10,11 @@ public sealed class ScoreMultiplierPowerUp : PowerUp
 
     public override void Activate(RunnerController runner, RunnerScore score)
     {
-        score.RecordPendingDistance();
+        score.SetBonusMultiplier(Multiplier);
     }
 
     public override void Deactivate(RunnerController runner, RunnerScore score)
     {
-        score.RecordPendingDistance();
+        score.SetBonusMultiplier(1f);
     }
 }

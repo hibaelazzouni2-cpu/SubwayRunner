@@ -9,26 +9,26 @@ public sealed class RunnerScore : MonoBehaviour
     [SerializeField] private RunnerController runner;
 
     private const string KeyTotalPreference = "SubwayRunner.Keys";
-
     private readonly HashSet<int> collectedKeyChunks = new();
+    public int Keys { get; private set; }
+
     private float startZ;
     private float furthestDistance;
     private float multiplier = 1f;
-    private PowerUpManager powerUps;
+    private float bonusMultiplier = 1f;
     private double points;
     private bool finished;
     private int bestAtRunStart;
 
     public int DistanceMetres => Mathf.FloorToInt(furthestDistance);
     public int Coins { get; private set; }
-    public int Keys { get; private set; }
-    internal MysteryBoxRun MysteryBox { get; } = new MysteryBoxRun();
     public int Score => (int)System.Math.Floor(points);
     public int BestScore { get; private set; }
     public bool HasNewHighScore { get; private set; }
+    internal RunnerController Runner => runner;
+    internal MysteryBoxRun MysteryBox { get; } = new MysteryBoxRun();
 
-    private float CurrentMultiplier => powerUps != null && powerUps.SecondsRemaining<ScoreMultiplierPowerUp>() > 0f
-        ? ScoreMultiplierPowerUp.Multiplier : multiplier;
+    private float CurrentMultiplier => multiplier * bonusMultiplier;
 
     private void Awake()
     {
@@ -40,7 +40,6 @@ public sealed class RunnerScore : MonoBehaviour
         }
 
         startZ = runner.transform.position.z;
-        powerUps = GetComponent<PowerUpManager>();
         bestAtRunStart = PlayerPrefs.GetInt(BestScoreKey, 0);
         BestScore = bestAtRunStart;
         Keys = Mathf.Max(0, PlayerPrefs.GetInt(KeyTotalPreference, 0));
@@ -66,22 +65,23 @@ public sealed class RunnerScore : MonoBehaviour
 
     public bool TryAddCoins(int amount)
     {
-        if (amount <= 0 || finished || !isActiveAndEnabled || runner.IsDead || runner.IsWaitingForPlay)
+        if (amount <= 0 || finished || !isActiveAndEnabled || !runner.CanPlay)
         {
             return false;
         }
 
         Coins += amount;
+        RunnerAudio.Play(RunnerAudio.Cue.Coin);
         points += (double)amount * CurrentMultiplier;
         UpdateBest();
         return true;
     }
 
-    internal bool TryCollectMysteryBox() => !finished && !runner.IsDead && !runner.IsWaitingForPlay && MysteryBox.TryCollect();
+    internal bool TryCollectMysteryBox() => !finished && runner.CanPlay && MysteryBox.TryCollect();
 
     internal bool TryCollectKey(int chunkIndex)
     {
-        if (finished || !isActiveAndEnabled || runner.IsDead || runner.IsWaitingForPlay || !collectedKeyChunks.Add(chunkIndex))
+        if (finished || !isActiveAndEnabled || !runner.CanPlay || !collectedKeyChunks.Add(chunkIndex))
         {
             return false;
         }
@@ -102,13 +102,31 @@ public sealed class RunnerScore : MonoBehaviour
             return;
         }
 
-        RecordDistance();
+        RecordPendingDistance();
         multiplier = Mathf.Max(1f, value);
     }
 
-    internal void RecordPendingDistance()
+    internal bool TryAddWordHuntBonus(int amount)
     {
-        if (!finished && !runner.IsWaitingForPlay)
+        if (finished || !isActiveAndEnabled || !runner.CanPlay)
+        {
+            return false;
+        }
+
+        points += amount;
+        UpdateBest();
+        return true;
+    }
+
+    internal void SetBonusMultiplier(float value)
+    {
+        RecordPendingDistance();
+        bonusMultiplier = value;
+    }
+
+    private void RecordPendingDistance()
+    {
+        if (!finished && runner.HasStarted)
         {
             RecordDistance();
         }

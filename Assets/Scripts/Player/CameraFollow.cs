@@ -22,6 +22,7 @@ public sealed class CameraFollow : MonoBehaviour
     private float viewAspect;
     private float boomLength;
     private float deathFocus;
+    private float flightFocus;
     private RunnerController runner;
     private readonly RaycastHit[] obstructionHits = new RaycastHit[24];
 
@@ -67,18 +68,31 @@ public sealed class CameraFollow : MonoBehaviour
         // A fixed trailing distance keeps Jake the same size as the run speeds up.
         Vector3 anchor = new Vector3(followPosition.x, followPosition.y, targetPosition.z);
         Vector3 lead = new Vector3(anchor.x * 0.65f, anchor.y, anchor.z) + lookOffset;
+        bool flying = runner != null && runner.IsJetpacking;
+        flightFocus = Mathf.MoveTowards(flightFocus, flying ? 1f : 0f, deltaTime * 4f);
+        lead = Vector3.Lerp(lead, new Vector3(anchor.x, anchor.y + .09f, anchor.z + 2f), flightFocus);
         Vector3 focus = targetPosition + Vector3.up * 0.18f;
-        Vector3 boom = anchor + offset - focus;
+        bool dead = runner != null && runner.IsDead;
+        deathFocus = Mathf.MoveTowards(deathFocus, dead ? 1f : 0f, deltaTime * 5f);
+        float inward = targetPosition.x > 0.5f ? -1f : 1f;
+        Vector3 captureBoom = new Vector3(3.55f * inward, 1.05f, .95f);
+        Vector3 boom = Vector3.Lerp(anchor + offset - focus, captureBoom, deathFocus);
         float desiredDistance = boom.magnitude;
         Vector3 direction = boom / Mathf.Max(0.01f, desiredDistance);
-        float clearance = FindClearance(focus, direction, desiredDistance);
-        boomLength = Mathf.Min(clearance, Mathf.MoveTowards(boomLength, desiredDistance, RecoverySpeed * deltaTime));
+        if (flying)
+        {
+            // Keep the elevated view steady while crossing the overhead railway fixtures.
+            boomLength = desiredDistance;
+        }
+        else
+        {
+            float clearance = FindClearance(focus, direction, desiredDistance);
+            boomLength = Mathf.Min(clearance, Mathf.MoveTowards(boomLength, desiredDistance, RecoverySpeed * deltaTime));
+        }
         Vector3 cameraPosition = focus + direction * boomLength;
 
-        bool dead = runner != null && runner.IsDead;
-        deathFocus = Mathf.MoveTowards(deathFocus, dead ? 1f : 0f, deltaTime * 2.4f);
         float obstructionFocus = Mathf.InverseLerp(desiredDistance, desiredDistance * 0.5f, boomLength);
-        Vector3 aim = Vector3.Lerp(lead, focus + Vector3.down * 0.55f, Mathf.Max(deathFocus, obstructionFocus));
+        Vector3 aim = Vector3.Lerp(lead, focus + new Vector3(0f, -.23f, -.27f), Mathf.Max(deathFocus, obstructionFocus));
         transform.SetPositionAndRotation(cameraPosition, Quaternion.LookRotation(aim - cameraPosition, Vector3.up));
     }
 

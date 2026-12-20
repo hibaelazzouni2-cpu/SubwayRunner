@@ -6,15 +6,17 @@ public sealed class RunnerController : MonoBehaviour
 {
     private const int CenterLane = 1;
     private const int LastLane = 2;
-    private const float LaneSpacing = 2f;
+    internal const float LaneSpacing = 2f;
     private const double RollDuration = 0.8;
     private const string FatalObstacleTag = "FatalObstacle";
     private const string TrainBodyTag = "TrainBody";
 
     public event System.Action PlayerDied;
     public bool IsDead { get; private set; }
-    internal bool IsWaitingForPlay { get; private set; }
-    private float animatorSpeedBeforeMenu;
+    internal bool HasStarted => !waitForPlay || started;
+    internal bool CanPlay => HasStarted && !IsDead;
+    internal Animator VisualAnimator => animator;
+    internal bool IsJetpacking => jetpack != null && jetpack.Active;
     internal Vector3 CollectionCenter => transform.TransformPoint(characterController.center);
 
     private static readonly int DeathTrigger = Animator.StringToHash("Death");
@@ -29,6 +31,7 @@ public sealed class RunnerController : MonoBehaviour
     [SerializeField] private CharacterController characterController;
     [SerializeField] private RunnerInput runnerInput;
     [SerializeField] private Animator animator;
+    [SerializeField] private bool waitForPlay;
     [SerializeField, Min(0.01f)] private float jumpHeight = 0.92f;
     [SerializeField, Min(0.01f)] private float rollHeight = 1.1f;
     [SerializeField, Min(0.01f)] private float laneChangeSpeed = 8f;
@@ -40,31 +43,45 @@ public sealed class RunnerController : MonoBehaviour
     private bool rollRequested;
     private bool rolling;
     private bool moving;
+    private bool deathPublished;
     private bool controllerReduced;
     private double rollEndTime;
     private float standingHeight;
     private float standingStepOffset;
     private Vector3 standingCenter;
     private PowerUpManager powerUps;
+    private JetpackFlight jetpack;
     private Transform hoverboard;
     private Material hoverboardMaterial;
     private Collider passedHazard;
+    private Coin aerialCoinTemplate;
+    private bool started;
+    private static int replayBuildIndex = -1;
 
-    internal void SetWaitingForPlay(bool waiting)
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetReplay()
     {
-        if (IsDead || waiting == IsWaitingForPlay)
+        replayBuildIndex = -1;
+    }
+
+    internal static void StartOnReload(int buildIndex)
+    {
+        replayBuildIndex = buildIndex;
+    }
+
+    internal bool TryStartRun()
+    {
+        if (HasStarted || IsDead)
         {
-            return;
+            return false;
         }
 
-        IsWaitingForPlay = waiting;
-        if (waiting)
-        {
-            animatorSpeedBeforeMenu = animator.speed;
-        }
-        animator.speed = waiting ? 0f : animatorSpeedBeforeMenu;
-        enabled = !waiting;
+        started = true;
+        animator.speed = 1f;
+        return true;
     }
+
+    internal void SetAerialCoinTemplate(Coin template) => aerialCoinTemplate = template;
 
     internal void SetForwardSpeed(float speed)
     {
@@ -98,6 +115,16 @@ public sealed class RunnerController : MonoBehaviour
         standingStepOffset = characterController.stepOffset;
         standingCenter = characterController.center;
         powerUps = GetComponent<PowerUpManager>();
+        jetpack = new JetpackFlight(characterController, animator, aerialCoinTemplate, GetComponent<RunnerScore>());
+        if (waitForPlay)
+        {
+            started = replayBuildIndex >= 0 && replayBuildIndex == gameObject.scene.buildIndex;
+            replayBuildIndex = -1;
+            if (!started)
+            {
+                animator.speed = 0f;
+            }
+        }
     }
 
     private void OnEnable()
@@ -129,15 +156,16 @@ public sealed class RunnerController : MonoBehaviour
 
     private void ActivateHoverboard()
     {
-        if (IsDead || hoverboard != null || !HoverboardInventory.TryUse())
+        if (!CanPlay || IsJetpacking || hoverboard != null || !HoverboardInventory.TryUse())
         {
             return;
         }
 
         hoverboardMaterial = RewardModels.CreateMaterial();
         hoverboard = RewardModels.CreateHoverboard(transform, hoverboardMaterial, gameObject.layer);
-        hoverboard.localPosition = standingCenter - Vector3.up * (standingHeight * 0.5f - 0.04f);
-        hoverboard.localScale = Vector3.one * 0.86f;
+        hoverboard.localPosition = standingCenter - Vector3.up * (standingHeight * .5f - .04f);
+        hoverboard.localScale = Vector3.one * .86f;
+        RunnerAudio.Play(RunnerAudio.Cue.Hoverboard);
     }
 
     private void RestorePassedHazard()
@@ -172,7 +200,35 @@ public sealed class RunnerController : MonoBehaviour
 
     private bool CanStartGroundAction()
     {
-        return !IsDead && !rolling && !controllerReduced && characterController.isGrounded && verticalSpeed <= 0f;
+        return CanPlay && !IsJetpacking && !rolling && !controllerReduced && characterController.isGrounded && verticalSpeed <= 0f;
+    }
+
+    internal void StartJetpack()
+    {
+        jumpRequested = false;
+        rollRequested = false;
+        verticalSpeed = 0f;
+        rolling = false;
+        animator.ResetTrigger(JumpTrigger);
+        animator.ResetTrigger(RollTrigger);
+        animator.SetBool(RollingParameter, false);
+        jetpack.Launch(forwardSpeed, standingCenter);
+
+        characterController.height = standingHeight;
+        characterController.center = standingCenter;
+        characterController.stepOffset = standingStepOffset;
+        controllerReduced = false;
+    }
+
+    internal void EndJetpack() => jetpack.StartLanding();
+
+    private void LateUpdate()
+    {
+        jetpack.UpdatePack();
+        if (hoverboard != null && hoverboard.gameObject.activeSelf == IsJetpacking)
+        {
+            hoverboard.gameObject.SetActive(!IsJetpacking);
+        }
     }
 
     private void StartRoll()
@@ -187,6 +243,7 @@ public sealed class RunnerController : MonoBehaviour
         rollEndTime = Time.timeAsDouble + RollDuration;
         animator.SetBool(RollingParameter, true);
         animator.SetTrigger(RollTrigger);
+        RunnerAudio.Play(RunnerAudio.Cue.Roll);
     }
 
     private void UpdateRoll()
@@ -233,16 +290,13 @@ public sealed class RunnerController : MonoBehaviour
 
     private void OnControllerColliderHit(ControllerColliderHit hit)
     {
-        if (IsDead || !IsFatalHit(hit))
+        if (!CanPlay || hit.collider == passedHazard || !IsFatalHit(hit))
         {
             return;
         }
 
-        if (hit.collider == passedHazard)
-        {
-            return;
-        }
-
+        RunnerAudio.Play(hit.collider.CompareTag(TrainBodyTag)
+            ? RunnerAudio.Cue.TrainCollision : RunnerAudio.Cue.Collision);
         if (hoverboard != null)
         {
             hoverboard.gameObject.SetActive(false);
@@ -273,8 +327,25 @@ public sealed class RunnerController : MonoBehaviour
         }
     }
 
+    internal void SettleAfterCrash()
+    {
+        if (characterController.isGrounded)
+        {
+            return;
+        }
+
+        verticalSpeed += Physics.gravity.y * Time.deltaTime;
+        characterController.Move(Vector3.up * (verticalSpeed * Time.deltaTime));
+    }
+
     private void PublishDeath()
     {
+        if (deathPublished)
+        {
+            return;
+        }
+
+        deathPublished = true;
         enabled = false;
         PlayerDied?.Invoke();
     }
@@ -286,33 +357,53 @@ public sealed class RunnerController : MonoBehaviour
             return true;
         }
 
-        if (!hit.collider.CompareTag(TrainBodyTag))
+        bool isGreenWagon = hit.collider.tag == "Obstacle" &&
+            hit.collider.GetComponentInParent<TrainWagonBuilder>() != null;
+        if (!isGreenWagon && !hit.collider.CompareTag(TrainBodyTag))
         {
             return false;
         }
 
-        // An upward-facing contact within the controller's slope limit can support the runner.
-        float minWalkableNormalY = Mathf.Cos(characterController.slopeLimit * Mathf.Deg2Rad);
-        return Vector3.Dot(hit.normal, transform.up) < minWalkableNormalY;
+        if (hit.normal.z < -.55f && hit.moveDirection.z > 0f)
+        {
+            return true;
+        }
+
+        // A lane change into the train body is an impact. Contact from above
+        // belongs to the separate walkable roof, and travel parallel to a side is safe.
+        return Mathf.Abs(hit.normal.x) >= .55f && hit.normal.y < .45f &&
+            hit.normal.x * hit.moveDirection.x < -.05f;
     }
 
     private void ChangeLane(int direction)
     {
-        laneIndex = Mathf.Clamp(laneIndex + direction, 0, LastLane);
+        if (CanPlay)
+        {
+            laneIndex = Mathf.Clamp(laneIndex + direction, 0, LastLane);
+        }
     }
 
     private void Update()
     {
-        if (IsDead)
+        if (!CanPlay)
         {
             return;
         }
 
-        RestorePassedHazard();
+        if (!IsJetpacking)
+        {
+            RestorePassedHazard();
+        }
         float deltaTime = Time.deltaTime;
         float currentX = transform.position.x;
         float targetX = (laneIndex - CenterLane) * LaneSpacing;
         float nextX = Mathf.MoveTowards(currentX, targetX, laneChangeSpeed * deltaTime);
+
+        if (IsJetpacking)
+        {
+            jetpack.Move(nextX, forwardSpeed * deltaTime, forwardSpeed, deltaTime);
+            return;
+        }
 
         if (rollRequested && CanStartGroundAction())
         {
@@ -331,6 +422,7 @@ public sealed class RunnerController : MonoBehaviour
             verticalSpeed = Mathf.Sqrt(-2f * gravity * jumpHeight * heightMultiplier);
             animator.SetFloat(JumpPlaybackParameter, 1f / airtimeScale);
             animator.SetTrigger(JumpTrigger);
+            RunnerAudio.Play(RunnerAudio.Cue.Jump);
         }
         else if (characterController.isGrounded && verticalSpeed < 0f)
         {

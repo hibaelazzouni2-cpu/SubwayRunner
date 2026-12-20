@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 41af3a825bbc440f919fb9ba15591844, type: 3}
+  m_Name: WagonPalette
+  m_EditorClassIdentifier:
+  finishes:
+  - {fileID: 2100000, guid: ab3e1f7ec64d485c9f74d16794eec9b1, type: 2}
+  - {fileID: 2100000, guid: 14c560b83c0f4faa980c66ff661d4fb4, type: 2}
+  - {fileID: 2100000, guid: eb18650f227d43f498dfd0d60130945f, type: 2}
+  - {fileID: 2100000, guid: b1488b69031046c5bd5a726bcaf069f5, type: 2}
+  - {fileID: 2100000, guid: 832734de8b15461298c803f977786b2f, type: 2}
+  - {fileID: 2100000, guid: a720377c16cf4563be42109a44d0fa9b, type: 2}
+  - {fileID: 2100000, guid: 252f3cf0694d4df7afc3afeb54eef9b0, type: 2}
+  - {fileID: 2100000, guid: 7f8251f8499c4f97b5683259123e82ad, type: 2}
+  - {fileID: 2100000, guid: 093962e4a2d7431880f740f2df90004b, type: 2}

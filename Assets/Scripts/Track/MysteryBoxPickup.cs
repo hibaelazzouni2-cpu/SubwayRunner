@@ -29,12 +29,12 @@ internal sealed class MysteryBoxPickup : MonoBehaviour
         return pickup;
     }
 
-    internal void Place(MysteryBoxRun owner, int lane)
+    internal void Place(MysteryBoxRun owner, int lane, float distance)
     {
         gameObject.SetActive(false);
         run = owner;
         age = 0f;
-        transform.localPosition = new Vector3((lane - 1) * 2f, 0.95f, 28f);
+        transform.localPosition = new Vector3((lane - 1) * RunnerController.LaneSpacing, 0.95f, distance);
         visual.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
         gameObject.SetActive(true);
     }

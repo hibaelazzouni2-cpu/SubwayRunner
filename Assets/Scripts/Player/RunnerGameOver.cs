@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -12,7 +12,7 @@ public sealed class RunnerGameOver : MonoBehaviour
     private Coroutine reveal;
     private bool resultsShown;
     private bool restartRequested;
-    private static bool playOnReload;
+    private InspectorChase inspectorChase;
 
     private void Awake()
     {
@@ -20,25 +20,14 @@ public sealed class RunnerGameOver : MonoBehaviour
         {
             Debug.LogError("Assign RunnerController and RunnerHud to the results screen.", this);
             enabled = false;
-        }
-    }
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetLaunchMode()
-    {
-        playOnReload = false;
-    }
-
-    private void Start()
-    {
-        if (playOnReload)
-        {
-            playOnReload = false;
             return;
         }
 
-        runner.SetWaitingForPlay(true);
-        hud.ShowMainMenu(() => runner.SetWaitingForPlay(false));
+        inspectorChase = GetComponent<InspectorChase>();
+        if (inspectorChase != null)
+        {
+            inspectorChase.Initialize(runner);
+        }
     }
 
     private void OnEnable()
@@ -68,6 +57,10 @@ public sealed class RunnerGameOver : MonoBehaviour
     {
         if (!resultsShown && reveal == null)
         {
+            if (inspectorChase != null)
+            {
+                inspectorChase.BeginCapture();
+            }
             reveal = StartCoroutine(RevealResults());
         }
     }
@@ -79,8 +72,13 @@ public sealed class RunnerGameOver : MonoBehaviour
         do
         {
             yield return null;
+            if (!runner.HasFinishedFall)
+            {
+                runner.SettleAfterCrash();
+            }
         }
-        while (!runner.HasFinishedFall && Time.unscaledTime < timeout);
+        while ((!runner.HasFinishedFall && Time.unscaledTime < timeout) ||
+               (inspectorChase != null && inspectorChase.IsCapturing));
 
         reveal = null;
         resultsShown = true;
@@ -95,7 +93,11 @@ public sealed class RunnerGameOver : MonoBehaviour
         }
 
         restartRequested = true;
-        playOnReload = startImmediately;
-        SceneManager.LoadSceneAsync(gameObject.scene.buildIndex, LoadSceneMode.Single);
+        int buildIndex = gameObject.scene.buildIndex;
+        if (startImmediately)
+        {
+            RunnerController.StartOnReload(buildIndex);
+        }
+        SceneManager.LoadSceneAsync(buildIndex, LoadSceneMode.Single);
     }
 }

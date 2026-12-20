@@ -136,3 +136,23 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Livraison locale ENSAM
+/.vscode/
+/*.zip
+/*.zip.meta
+/Checkpoint-*
+/Backup*/
+/Captures/
+/RampTest.txt
+/Assets/P5Audit.cs*
+/Assets/Editor/DeliveryTools.cs*
+/Assets/Editor/RestoreCheck.cs*
+/Assets/Screenshots/audit-*
+/Assets/Models/SubwayEnvironment/**/sub-way-surf-assets.zip*
+.env
+.env.*
+*.pfx
+*.pem
+*.keystore
+*.jks

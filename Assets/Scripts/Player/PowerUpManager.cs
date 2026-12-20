@@ -37,7 +37,7 @@ public sealed class PowerUpManager : MonoBehaviour
 
     public bool TryActivate(IPowerUp effect)
     {
-        if (!isActiveAndEnabled || runner.IsDead || runner.IsWaitingForPlay || effect == null || effect.Duration <= 0f)
+        if (!isActiveAndEnabled || !runner.CanPlay || effect == null || effect.Duration <= 0f)
         {
             return false;
         }
@@ -62,6 +62,10 @@ public sealed class PowerUpManager : MonoBehaviour
         }
         state.ExpiresAt = Time.timeAsDouble + state.Effect.Duration;
         state.Timer = StartCoroutine(RunEffect(type, state));
+        if (effect is not JetpackPowerUp)
+        {
+            RunnerAudio.Play(RunnerAudio.Cue.PowerUp);
+        }
         return true;
     }
 

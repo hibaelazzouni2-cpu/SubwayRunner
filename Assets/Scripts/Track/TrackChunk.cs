@@ -20,6 +20,46 @@ public sealed class TrackChunk : MonoBehaviour
         [SerializeField] private Transform anchor;
         [SerializeField] private GameObject[] variants;
 
+        internal GameObject TrainTemplate { get; private set; }
+        internal Bounds RoofBounds { get; private set; }
+
+        public void PrepareTrains()
+        {
+            if (variants.Length <= (int)Encounter.Train - 1 || TrainTemplate != null)
+            {
+                return;
+            }
+
+            TrainTemplate = variants[(int)Encounter.Train - 1];
+            variants[(int)Encounter.Train - 1] = RailwayTrain.PrepareExisting(TrainTemplate, false);
+            if (variants.Length >= (int)Encounter.RampTrain)
+            {
+                GameObject ramp = variants[(int)Encounter.RampTrain - 1];
+                RoofBounds = RailwayTrain.BoundsIn(RailwayTrain.FindBody(ramp), anchor);
+                variants[(int)Encounter.RampTrain - 1] = RailwayTrain.PrepareExisting(ramp, true);
+            }
+        }
+
+        public GameObject AddTrain(Transform parent)
+        {
+            GameObject model = Instantiate(TrainTemplate, parent, false);
+            GameObject train = RailwayTrain.PrepareExisting(model, false);
+            train.name = "Tunnel Train";
+            train.transform.localPosition = Vector3.forward * anchor.localPosition.z;
+            return train;
+        }
+
+        public void PlaceRoofCoins(Coin[] coins)
+        {
+            for (int i = 0; i < coins.Length; i++)
+            {
+                Vector3 center = new(RoofBounds.center.x, RoofBounds.max.y + .79f,
+                    Mathf.Lerp(RoofBounds.min.z + .35f, RoofBounds.max.z - .35f, i / Mathf.Max(1f, coins.Length - 1)));
+                coins[i].transform.position = anchor.TransformPoint(center);
+                coins[i].ResetForReuse();
+            }
+        }
+
         public void Set(int lane, Encounter encounter)
         {
             Vector3 position = anchor.localPosition;
@@ -41,77 +81,57 @@ public sealed class TrackChunk : MonoBehaviour
     [SerializeField] private Coin[] rampAndRoofCoins = Array.Empty<Coin>();
     [SerializeField] private GameObject[] sceneryVariants = Array.Empty<GameObject>();
 
-    [SerializeField] private Material signalHousing;
-    [SerializeField] private Material warningYellow;
-    [SerializeField] private Material signalRed;
-    [SerializeField] private Material signalAmber;
-    [SerializeField] private Material signalGreen;
-
-    private RailwaySigns railwaySigns;
-    private Coin[] bonusCoins = Array.Empty<Coin>();
     private readonly Dictionary<PowerUpPickup, PowerUpPickup> pickups = new();
     private PowerUpPickup pickup;
+    private PowerUpPickup jetpackPickup;
     private KeyPickup key;
     private MysteryBoxPickup boxPickup;
+    private RailwayTunnel tunnel;
+    private GameObject tunnelTrain;
+    private float tunnelTrainLaneOffset;
+    private RailwayStreetArt streetArt;
+    private readonly TrackTrainFormation[] formations = new TrackTrainFormation[2];
+    public TrackSectionTemplate Template { get; private set; }
+    internal Vector3 WordHuntPosition { get; private set; }
+    internal int GroundRouteLane { get; private set; } = -1;
 
-    internal void Configure(int index, int seed, float density,
+    internal void Configure(int index, int seed, float density, TrackSectionTemplate.Plan plan,
         PowerUpPickup magnetPrefab, PowerUpPickup jumpBootsPrefab, PowerUpPickup scoreMultiplierPrefab,
-        KeyPickup keyPrefab, MysteryBoxRun mysteryBox)
+        KeyPickup keyPrefab, MysteryBoxRun mysteryBox, int entryLane)
     {
-        TrackLayout layout = TrackLayouts.Select(seed, index);
-        name = layout.ToString();
-
-        var random = new System.Random(unchecked(seed * 486187739 ^ index * 16777619));
-        Encounter lateEncounter = layout switch
+        late.PrepareTrains();
+        if (streetArt == null)
         {
-            TrackLayout.Chunk02_Trains or TrackLayout.Chunk07_MixedObstacles => Encounter.Train,
-            TrackLayout.Chunk03_JumpBarriers => Encounter.JumpBarrier,
-            TrackLayout.Chunk04_RollPanels => Encounter.RollPanel,
-            TrackLayout.Chunk05_Ramps or TrackLayout.Chunk06_TrainRoofs => Encounter.RampTrain,
-            _ => Encounter.None
-        };
-        Encounter earlyEncounter = layout == TrackLayout.Chunk07_MixedObstacles ? PickSmallObstacle(random) : Encounter.None;
-        if (earlyEncounter == Encounter.None && index > 0 && random.NextDouble() < density)
-        {
-            earlyEncounter = layout switch
-            {
-                TrackLayout.Chunk06_TrainRoofs => PickSmallObstacle(random),
-                TrackLayout.Chunk03_JumpBarriers => Encounter.JumpBarrier,
-                TrackLayout.Chunk04_RollPanels => Encounter.RollPanel,
-                _ => Encounter.None
-            };
+            streetArt = new RailwayStreetArt(transform);
         }
+        streetArt.Configure(index, seed);
 
-        int lateLane = layout switch
-        {
-            TrackLayout.Chunk05_Ramps => random.Next(2) * 2,
-            TrackLayout.Chunk06_TrainRoofs => 1,
-            _ => random.Next(3)
-        };
-        int earlyLane = random.Next(3);
-        if (lateEncounter == Encounter.RampTrain && earlyLane == lateLane)
-        {
-            // Keep the full approach to the ramp open.
-            earlyLane = (earlyLane + 1) % 3;
-        }
-
+        Template = plan.template;
+        Encounter earlyEncounter = plan.layout.early;
+        Encounter lateEncounter = plan.layout.late;
+        int earlyLane = plan.earlyLane;
+        int lateLane = plan.lateLane;
         early.Set(earlyLane, earlyEncounter);
         late.Set(lateLane, lateEncounter);
+        RailwayTunnel.Section section = plan.section;
+        int extraTrainLane = ConfigureTunnel(section, earlyLane, lateLane, lateEncounter);
 
-        int groundLane = layout == TrackLayout.Chunk08_CoinsAndPowerUps
-            ? 1 : PickOpenLane(random, earlyEncounter, earlyLane, lateEncounter, lateLane);
-        PlaceCoinLine(earlyCoins, groundLane);
-        PlaceCoinLine(lateCoins, groundLane);
-        if (lateEncounter == Encounter.RampTrain)
+        // A separate random sequence keeps existing encounter layouts stable.
+        var coinRandom = new System.Random(unchecked(seed * 16777619 ^ index * 486187739 ^ 0x5231));
+        int earlyCoinLane = index == 0 ? 1 : PickCoinLane(coinRandom, earlyEncounter, earlyLane);
+        int lateCoinLane = PickCoinLane(coinRandom, lateEncounter, lateLane);
+        if (lateCoinLane == extraTrainLane)
         {
-            foreach (Coin coin in rampAndRoofCoins)
+            lateCoinLane = (lateCoinLane + 1) % 3;
+            if (lateEncounter != Encounter.None && lateCoinLane == lateLane)
             {
-                coin.ResetForReuse();
+                lateCoinLane = (lateCoinLane + 1) % 3;
             }
         }
-
-        ConfigureBonusCoins(layout == TrackLayout.Chunk08_CoinsAndPowerUps, groundLane);
-        ConfigureRailwaySigns(layout);
+        if (lateEncounter == Encounter.RampTrain)
+        {
+            late.PlaceRoofCoins(rampAndRoofCoins);
+        }
 
         PowerUpPickup selected = (index % 3) switch
         {
@@ -119,73 +139,38 @@ public sealed class TrackChunk : MonoBehaviour
             1 => jumpBootsPrefab,
             _ => scoreMultiplierPrefab
         };
-        ConfigurePickup(selected, groundLane);
-        ConfigureKey(keyPrefab, index, groundLane);
-        ConfigureMysteryBox(mysteryBox, index, groundLane);
+        int pickupLane = earlyCoinLane;
+        while ((earlyEncounter != Encounter.None && pickupLane == earlyLane) ||
+               (lateEncounter != Encounter.None && pickupLane == lateLane) || pickupLane == extraTrainLane)
+        {
+            pickupLane = (pickupLane + 1) % 3;
+        }
+        GroundRouteLane = pickupLane;
+        int extraTrainLanes = ConfigureFormations(index, density, plan, pickupLane, entryLane,
+            earlyEncounter == Encounter.None ? -1 : earlyLane,
+            lateEncounter == Encounter.None ? -1 : lateLane, extraTrainLane);
+        PlaceCoinLine(earlyCoins, (extraTrainLanes & (1 << earlyCoinLane)) != 0 ? pickupLane : earlyCoinLane);
+        PlaceCoinLine(lateCoins, (extraTrainLanes & (1 << lateCoinLane)) != 0 ? pickupLane : lateCoinLane);
+        WordHuntPosition = new Vector3((pickupLane - 1) * 2f, 1.12f, 13f);
+        ConfigurePickup(selected, pickupLane);
+
+        // Keep the existing power-ups and give the jetpack its own clear stretch.
+        if (index % 9 == 2)
+        {
+            if (jetpackPickup == null)
+            {
+                jetpackPickup = PowerUpPickup.CreateJetpack(transform);
+            }
+            jetpackPickup.transform.localPosition = new Vector3((pickupLane - 1) * 2f, .95f, 15.5f);
+            jetpackPickup.ResetForReuse();
+        }
+        else if (jetpackPickup != null)
+        {
+            jetpackPickup.gameObject.SetActive(false);
+        }
+        ConfigureKey(keyPrefab, index, pickupLane);
+        ConfigureMysteryBox(mysteryBox, index, pickupLane);
         ConfigureScenery(index, seed);
-    }
-
-    private void ConfigureMysteryBox(MysteryBoxRun box, int index, int lane)
-    {
-        if (box == null || !box.ShouldSpawn(index))
-        {
-            if (boxPickup != null)
-            {
-                boxPickup.gameObject.SetActive(false);
-            }
-            return;
-        }
-
-        if (boxPickup == null)
-        {
-            boxPickup = MysteryBoxPickup.Create(transform);
-        }
-        boxPickup.Place(box, lane);
-    }
-
-    private void ConfigureBonusCoins(bool show, int lane)
-    {
-        if (show && bonusCoins.Length == 0 && earlyCoins.Length > 0)
-        {
-            bonusCoins = new Coin[4];
-            for (int i = 0; i < bonusCoins.Length; i++)
-            {
-                Coin coin = Instantiate(earlyCoins[0], transform);
-                coin.transform.localPosition = new Vector3(0f, 0.78f, 12.5f + i * 1.25f);
-                bonusCoins[i] = coin;
-            }
-        }
-
-        if (show)
-        {
-            PlaceCoinLine(bonusCoins, lane);
-        }
-        else
-        {
-            foreach (Coin coin in bonusCoins)
-            {
-                coin.gameObject.SetActive(false);
-            }
-        }
-    }
-
-    private void ConfigureRailwaySigns(TrackLayout layout)
-    {
-        bool showWarning = layout is TrackLayout.Chunk02_Trains or TrackLayout.Chunk05_Ramps
-            or TrackLayout.Chunk06_TrainRoofs or TrackLayout.Chunk07_MixedObstacles;
-        bool showSignal = showWarning || layout == TrackLayout.Chunk08_CoinsAndPowerUps;
-        if (showSignal && railwaySigns == null)
-        {
-            railwaySigns = new RailwaySigns(transform, signalHousing, warningYellow, signalRed, signalAmber, signalGreen);
-        }
-
-        var aspect = layout switch
-        {
-            TrackLayout.Chunk02_Trains or TrackLayout.Chunk07_MixedObstacles => RailwaySigns.Aspect.Stop,
-            TrackLayout.Chunk05_Ramps or TrackLayout.Chunk06_TrainRoofs => RailwaySigns.Aspect.Caution,
-            _ => RailwaySigns.Aspect.Clear
-        };
-        railwaySigns?.Set(showWarning, showSignal, aspect);
     }
 
     private void ConfigureKey(KeyPickup prefab, int index, int lane)
@@ -205,6 +190,129 @@ public sealed class TrackChunk : MonoBehaviour
         }
 
         key.Place(index, lane);
+    }
+
+    private int ConfigureFormations(int index, float density, TrackSectionTemplate.Plan plan,
+        int openLane, int entryLane, int earlyLane, int lateLane, int tunnelLane)
+    {
+        var random = plan.formationRandom;
+        float progression = Mathf.InverseLerp(.45f, .9f, density);
+        bool featured = plan.template.featuredRoofs;
+        int wanted = plan.trainCount;
+        int generated = 0;
+        int lanes = 0;
+        int firstLane = random.Next(3);
+        float firstRoof = -1f;
+        for (int offset = 0; offset < 3 && generated < wanted; offset++)
+        {
+            int lane = (firstLane + offset) % 3;
+            if (lane == openLane)
+            {
+                continue;
+            }
+
+            float start = lane == earlyLane ? 10.6f : 2.4f;
+            // Leave room to step or jump down from the previous set of roofs.
+            if (lane == entryLane)
+            {
+                start = Mathf.Max(start, 9.5f);
+            }
+            // The late ramp reaches back into the middle of the chunk. Keep the entire late approach clear.
+            float end = lane == lateLane || lane == tunnelLane ? 13.2f : 28.5f;
+            bool ramp = generated == 0 && (featured || random.NextDouble() < .28f) &&
+                end - start >= TrackTrainFormation.RampLength + RailwayTrain.CoachLength;
+            if (generated == 1 && firstRoof >= start && firstRoof + RailwayTrain.CoachLength <= end)
+            {
+                start = firstRoof;
+            }
+            float roofStart = start + (ramp ? TrackTrainFormation.RampLength : 0f);
+            int capacity = Mathf.FloorToInt((end - roofStart) / RailwayTrain.CoachLength);
+            if (capacity < 1)
+            {
+                continue;
+            }
+
+            int preferredLength = 1 + random.Next(1 + Mathf.RoundToInt(progression * 2f));
+            if (featured)
+            {
+                preferredLength = progression > .70f ? 3 : 2;
+            }
+            if (formations[generated] == null)
+            {
+                Coin template = earlyCoins.Length == 0 ? null : earlyCoins[0];
+                formations[generated] = new TrackTrainFormation(transform, late.TrainTemplate, template, generated);
+            }
+            formations[generated].Set(lane, start, Mathf.Min(capacity, preferredLength), ramp, (index + generated) % 4);
+            if (generated == 0)
+            {
+                firstRoof = roofStart;
+            }
+            lanes |= 1 << lane;
+            generated++;
+        }
+
+        for (int unused = generated; unused < formations.Length; unused++)
+        {
+            formations[unused]?.Hide();
+        }
+        return lanes;
+    }
+
+    private void ConfigureMysteryBox(MysteryBoxRun box, int index, int lane)
+    {
+        if (!box.ShouldSpawn(index))
+        {
+            if (boxPickup != null)
+            {
+                boxPickup.gameObject.SetActive(false);
+            }
+            return;
+        }
+
+        if (boxPickup == null)
+        {
+            boxPickup = MysteryBoxPickup.Create(transform);
+        }
+
+        // In shared chunks, collect the box before the jetpack leaves the ground.
+        float distance = index % 9 == 2 ? 11.1f : 28f;
+        boxPickup.Place(box, lane, distance);
+    }
+
+    private int ConfigureTunnel(RailwayTunnel.Section section, int earlyLane, int lateLane, Encounter lateEncounter)
+    {
+        if (section != RailwayTunnel.Section.OpenAir && tunnel == null)
+        {
+            tunnel = RailwayTunnel.Create(transform);
+        }
+        if (tunnel != null)
+        {
+            tunnel.Configure(section);
+        }
+
+        bool needsTrain = section == RailwayTunnel.Section.Entrance &&
+            lateEncounter != Encounter.Train && lateEncounter != Encounter.RampTrain;
+        if (!needsTrain)
+        {
+            if (tunnelTrain != null)
+            {
+                tunnelTrain.SetActive(false);
+            }
+            return -1;
+        }
+
+        // Share one of the encounter lanes when possible, leaving an entirely open lane.
+        int lane = earlyLane == lateLane ? (lateLane + 1) % 3 : earlyLane;
+        if (tunnelTrain == null)
+        {
+            tunnelTrain = late.AddTrain(transform);
+        }
+        Vector3 position = tunnelTrain.transform.localPosition;
+        position.x += (lane - 1) * RunnerController.LaneSpacing - tunnelTrainLaneOffset;
+        tunnelTrainLaneOffset = (lane - 1) * RunnerController.LaneSpacing;
+        tunnelTrain.transform.localPosition = position;
+        tunnelTrain.SetActive(true);
+        return lane;
     }
 
     private void ConfigureScenery(int index, int seed)
@@ -247,21 +355,15 @@ public sealed class TrackChunk : MonoBehaviour
         pickup.ResetForReuse();
     }
 
-    private static int PickOpenLane(System.Random random, Encounter earlyEncounter, int earlyLane,
-        Encounter lateEncounter, int lateLane)
+    private static int PickCoinLane(System.Random random, Encounter encounter, int blockedLane)
     {
-        int start = random.Next(3);
-        for (int offset = 0; offset < 3; offset++)
+        if (encounter == Encounter.None)
         {
-            int lane = (start + offset) % 3;
-            if ((earlyEncounter == Encounter.None || lane != earlyLane) &&
-                (lateEncounter == Encounter.None || lane != lateLane))
-            {
-                return lane;
-            }
+            return random.Next(3);
         }
 
-        throw new InvalidOperationException("Two encounters must leave an open lane.");
+        int lane = random.Next(2);
+        return lane >= blockedLane ? lane + 1 : lane;
     }
 
     private static void PlaceCoinLine(Coin[] coins, int lane)
@@ -273,10 +375,5 @@ public sealed class TrackChunk : MonoBehaviour
             coin.transform.localPosition = position;
             coin.ResetForReuse();
         }
-    }
-
-    private static Encounter PickSmallObstacle(System.Random random)
-    {
-        return random.Next(2) == 0 ? Encounter.JumpBarrier : Encounter.RollPanel;
     }
 }

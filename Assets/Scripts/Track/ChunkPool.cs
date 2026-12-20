@@ -22,7 +22,13 @@ internal sealed class ChunkPool
         }
     }
 
-    internal void SetWindow(int first, int last, int seed, DifficultyCurve difficulty,
+    internal TrackChunk GetAssignedChunk(int index)
+    {
+        int slot = index % chunks.Length;
+        return assignedIndices[slot] == index ? chunks[slot] : null;
+    }
+
+    internal void SetWindow(int first, int last, int seed, DifficultyCurve difficulty, TrackSectionTemplate[] templates,
         PowerUpPickup magnetPrefab, PowerUpPickup jumpBootsPrefab, PowerUpPickup scoreMultiplierPrefab,
         KeyPickup keyPrefab, MysteryBoxRun mysteryBox)
     {
@@ -42,9 +48,12 @@ internal sealed class ChunkPool
             if (assignedIndices[slot] != index)
             {
                 float distance = index * TrackGenerator.ChunkLength;
-                chunk.transform.localPosition = Vector3.forward * distance;
-                chunk.Configure(index, seed, difficulty.ObstacleDensity(distance),
-                    magnetPrefab, jumpBootsPrefab, scoreMultiplierPrefab, keyPrefab, mysteryBox);
+                float density = difficulty.ObstacleDensity(distance);
+                var plan = new TrackSectionTemplate.Plan(templates, index, seed, density);
+                chunk.transform.localPosition = Vector3.forward * (index * plan.template.length);
+                int entryLane = index > 0 ? GetAssignedChunk(index - 1)?.GroundRouteLane ?? -1 : -1;
+                chunk.Configure(index, seed, density, plan,
+                    magnetPrefab, jumpBootsPrefab, scoreMultiplierPrefab, keyPrefab, mysteryBox, entryLane);
                 assignedIndices[slot] = index;
             }
 
