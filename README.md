@@ -3,11 +3,7 @@
 **ENSAM Casablanca · Département Génie Électrique · Master, formation initiale**  
 Encadrement par Abdelhakim EL Ghayoubi · Unity 6000.6.10f1 · C# · Windows x86-64
 
-[Rapport PDF](docs/Rapport-SubwayRunner.pdf) | [Soutenance PowerPoint](docs/Soutenance-SubwayRunner.pptx) | [Rapport Word](docs/Rapport-SubwayRunner.docx) | [Oral](docs/Oral-et-questions.docx)
-
-![Parcours sur les trains](docs/parcours.png)
-
-**Version publique du projet valide localement au commit `674d8a9`.** Les tests decrits concernent le projet complet. Cette copie permet la revue du code. Pour jouer, restaurer les ressources sous licence avant le premier import. Les schemas remplacent les captures du jeu dans les documents.
+![Voie de gauche, train et accès au toit](docs/images/train.png)
 
 SubwayRunner est un jeu de course infinie en 3D. Le personnage avance automatiquement sur trois voies. Le joueur anticipe les obstacles, choisit un passage au sol ou sur les toits et cherche à battre son record avant que l’inspecteur ne le rattrape.
 
@@ -17,14 +13,15 @@ Le projet étudie trois problèmes de programmation temps réel. Comment rendre 
 
 ## Installation
 
-### Restaurer les ressources locales
+### Jouer sous Windows
 
-1. Cloner le projet avec `git clone https://github.com/hibaelazzouni2-cpu/SubwayRunner.git`. Fermer Unity avant de copier les fichiers.
-2. Consulter la [liste exacte des fichiers exclus](docs/exclusions.txt). Obtenir les fichiers autorises aupres des titulaires des droits ou utiliser ses propres ressources. Les captures sous `docs/images` et `Assets/Screenshots` sont facultatives.
-3. Pour les originaux sous licence, copier les fichiers aux chemins indiques, puis extraire [les parametres d'import Unity](docs/importers.zip) a la racine du clone. Ce ZIP contient uniquement les fichiers .meta. Il conserve les GUID references par la scene et les prefabs.
-4. Dans `Assets/Characters`, restaurer le coureur, ses animations et sa texture. Dans `Assets/inspector`, restaurer le poursuivant et sa texture. Dans `Assets/Models/SubwayEnvironment`, remettre le decor FBX et ses textures BMP/PNG. Pour des modeles de remplacement, importer avec de nouveaux GUID, configurer les avatars et reaffecter les maillages, materiaux et clips aux prefabs, a la scene et aux controleurs Animator. Verifier les references manquantes dans la Console.
-5. Pour le son, placer les pistes et effets autorises dans `Assets/Resources/SubwayAudio` avec les noms du manifeste. La boucle principale utilise `ClassicMainTheme.mp3`. Placer la planche des fresques dans `Assets/Resources/RailwayArt/RailwayMurals.png`. Les droits sur ces fichiers n'ont pas pu etre confirmes.
-6. Garder les ressources sous licence dans la copie locale. L'executable Windows et les mesures de validation cites dans le rapport concernent la livraison locale.
+[Windows x64](https://github.com/hibaelazzouni2-cpu/SubwayRunner/releases/download/v1.0.0/SubwayRunner-Windows-x64.zip) | [Rapport PDF](docs/Rapport-SubwayRunner.pdf) | [PowerPoint](docs/Soutenance-SubwayRunner.pptx)
+
+1. Télécharger le ZIP Windows x64 ci-dessus et décompresser intégralement `SubwayRunner-Windows-x64.zip` dans un dossier accessible en écriture.
+2. Garder `SubwayRunner.exe`, `SubwayRunner_Data`, `UnityPlayer.dll`, les autres bibliothèques et les répertoires livrés ensemble.
+3. Lancer `SubwayRunner.exe`, puis sélectionner **PLAY**. Après une capture, **PLAY AGAIN** relance la course et **MAIN MENU** revient à l’accueil. **QUIT** ferme le jeu.
+
+Le ZIP est disponible dans GitHub Releases. Le programme x86-64 a démarré en 1 920 × 1 080, sans mode développement ni débogage des scripts. Le dossier distribué pèse 175 343 548 octets. Le ZIP vérifié pèse 83 383 131 octets.
 
 ### Ouvrir les sources
 
@@ -47,6 +44,9 @@ Le jeu utilise Universal Render Pipeline 17.6.0, Input System 1.20.1, Animator, 
 
 Sur un clavier AZERTY, préférer les flèches. Le saut et la roulade démarrent au sol. Pendant 0,8 seconde, la capsule passe de 2 à 1,1 m et retrouve sa hauteur lorsqu’il y a assez de place.
 
+| Monter sur une rame | Suivre les pièces du toit |
+|---|---|
+| ![Rampe restaurée](docs/images/rampe.png) | ![Course sur les toits](docs/images/toit.png) |
 
 ## Architecture
 
@@ -87,6 +87,9 @@ Les trois effets obligatoires implémentent `IPowerUp`. Le Magnet attire les pi�
 
 Chaque mètre supplémentaire et chaque pièce rapportent un point avant multiplicateur. Word Hunt ajoute 1 000 points pour les 22 lettres de « TECHNOLOGIES IMMERSIVES ». La Mystery Box s’ouvre après la course et accorde un Hoverboard qui absorbe une collision. Le Jetpack ouvre une trajectoire de pièces sur trois voies. Les tunnels, fresques et affiches ponctuent la course.
 
+| Jetpack | Tunnel |
+|---|---|
+| ![Vol au-dessus de la piste](docs/images/vol.png) | ![Entrée du tunnel](docs/images/tunnel.png) |
 
 Le record est conservé dans `SubwayRunner.BestScore` et les planches dans `SubwayRunner.Hoverboards`. Les préférences audio utilisent `SubwayRunner.MusicVolume` et `SubwayRunner.EffectsVolume`. Unity sépare les emplacements de l’éditeur et du lecteur Windows. Le nom de produit livré est SubwayRunner. Les anciennes données du produit « Subway Runner » restent dans leur espace d’origine.
 
@@ -130,6 +133,7 @@ Le record temporaire de 6 797 a été relu après PLAY AGAIN. L’ancien profil 
 
 ## Clés et navigation
 
+![Compteur de clés à 1 après collecte](docs/images/cles.png)
 
 [KeyPickup](Assets/Scripts/Track/KeyPickup.cs) apparaît sur la voie dégagée des tronçons d’indice divisible par cinq, dès le tronçon 0. La clé disparaît au contact, le compteur bleu passe de 0 à 1 et `SubwayRunner.Keys` conserve le total après le retour au menu. Les boutons sont gérés par [RunnerHud.Menu](Assets/Scripts/Player/RunnerHud.Menu.cs).
 
